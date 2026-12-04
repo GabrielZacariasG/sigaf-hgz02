@@ -9,6 +9,7 @@ import ArmarOficio from "../../../lib/ArmarOficio";
 import { abrirPdfAvisos } from "../../../lib/pdfAvisos";
 import { LABEL_GENERAL, LABEL_FIRMAS, LABEL_PEDIDO, generaPedidoRecepcion, puedeEnviarOoad, periodoTxt, pasivosPrimero } from "../../../lib/estatus";
 import { formatCR } from "../../../lib/formatoCR";
+import Tablero from "./Tablero";
 
 const money = (n) => (Number(n) || 0).toLocaleString("es-MX", { style: "currency", currency: "MXN" });
 const COLOR = { verde: ["#e6f4ea", "#1e7a3c"], ambar: ["#fef3c7", "#92400e"], rojo: ["#fee2e2", "#b91c1c"], validada: ["#e0ecff", "#1d4ed8"], gris: ["#f1f1f1", "#555"] };
@@ -105,6 +106,9 @@ export default function AvisosPage() {
         Qué hacer hoy con lo que ya sabe SIGAF: facturas listas para OOAD, pedido-recepción recibido, y si el dictamen del contrato alcanza
         (con los saldos del IMKK036 cargados en <Link href="/dictamenes" style={{ color: "var(--verde)" }}>Dictámenes</Link> y los CR del 1043 en <Link href="/comprobantes" style={{ color: "var(--verde)" }}>Comprobantes</Link>).
       </p>
+
+      {/* Tablero directivo (vistazo ejecutivo) */}
+      <div style={{ marginTop: 14 }}><Tablero a={a} /></div>
 
       {/* Presupuesto por factura */}
       <div style={card}>
