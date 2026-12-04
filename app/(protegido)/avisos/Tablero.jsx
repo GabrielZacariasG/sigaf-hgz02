@@ -70,6 +70,7 @@ const Barra = ({ label, valor, max, color, suf }) => (
 
 export default function Tablero({ a }) {
   const [facturas, setFacturas] = useState(null);
+  const [capRows, setCapRows] = useState(null);
 
   useEffect(() => {
     (async () => {
@@ -77,6 +78,23 @@ export default function Tablero({ a }) {
         .select("id, importe_factura, es_pasivo, estatus_general, estatus_firmas, capitulos ( nombre )")
         .eq("anulada", false).order("id").range(d, h));
       setFacturas(r.error ? [] : (r.data || []));
+    })();
+  }, []);
+
+  // Capturas de ventanilla de hoy y ayer (created_at = fecha de alta; created_by = quién capturó).
+  // Solo capturas reales de ventanilla: se excluyen migraciones/cargas (created_by nulo).
+  useEffect(() => {
+    (async () => {
+      const ahora = new Date();
+      const inicioHoy = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate());
+      const inicioAyer = new Date(inicioHoy.getTime() - 86400000);
+      const r = await supabase.from("facturas")
+        .select("id, importe_factura, created_at, created_by, usuarios ( nombre )")
+        .eq("anulada", false)
+        .not("created_by", "is", null)
+        .gte("created_at", inicioAyer.toISOString())
+        .order("created_at", { ascending: false });
+      setCapRows(r.error ? [] : (r.data || []));
     })();
   }, []);
 
@@ -97,6 +115,29 @@ export default function Tablero({ a }) {
     const caps = Object.entries(porCap).map(([cap, v]) => ({ cap, ...v })).sort((x, y) => y.total - x.total).slice(0, 5);
     return { porEtapa, caps, total, pagado, tramite, pasivoN, pasivoM };
   }, [facturas]);
+
+  const cap = useMemo(() => {
+    if (!capRows) return null;
+    const ahora = new Date();
+    const inicioHoy = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate());
+    const inicioAyer = new Date(inicioHoy.getTime() - 86400000);
+    const porVent = {};
+    let hoyN = 0, hoyM = 0, ayerN = 0, ayerM = 0;
+    for (const f of capRows) {
+      const t = new Date(f.created_at);
+      const esHoy = t >= inicioHoy;
+      const esAyer = !esHoy && t >= inicioAyer;
+      if (!esHoy && !esAyer) continue;
+      const nom = f.usuarios?.nombre || ("Ventanilla " + String(f.created_by).slice(0, 8));
+      const v = (porVent[nom] = porVent[nom] || { hoyN: 0, hoyM: 0, ayerN: 0, ayerM: 0 });
+      const imp = Number(f.importe_factura) || 0;
+      if (esHoy) { v.hoyN++; v.hoyM += imp; hoyN++; hoyM += imp; }
+      else { v.ayerN++; v.ayerM += imp; ayerN++; ayerM += imp; }
+    }
+    const vents = Object.entries(porVent).map(([nom, v]) => ({ nom, ...v }))
+      .sort((x, y) => (y.hoyN + y.ayerN) - (x.hoyN + x.ayerN));
+    return { vents, hoyN, hoyM, ayerN, ayerM };
+  }, [capRows]);
 
   const P = a?.presupuesto;
   const cu = a?.cuentas || {};
@@ -124,6 +165,44 @@ export default function Tablero({ a }) {
       </div>
 
       <div style={wrap}>
+        {/* Capturado hoy / ayer por ventanilla */}
+        <Panel span={12} titulo="Capturado hoy / ayer por ventanilla"
+          badge={cap ? (cap.hoyN ? <Badge nivel="good">{cap.hoyN} hoy · {money(cap.hoyM)}</Badge> : <Badge nivel="neutral">sin captura hoy</Badge>) : undefined}>
+          {!cap ? <p style={{ fontSize: 13, color: "var(--texto-suave)" }}>Cargando…</p> :
+            cap.vents.length === 0 ? <p style={{ fontSize: 13, color: "var(--texto-suave)" }}>Sin capturas de ventanilla hoy ni ayer.</p> : (
+              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12.5 }}>
+                <thead>
+                  <tr style={{ textAlign: "left", color: "var(--texto-suave)", fontSize: 11, textTransform: "uppercase", letterSpacing: ".3px" }}>
+                    <th style={{ padding: "4px 6px" }}>Ventanilla</th>
+                    <th style={{ padding: "4px 6px", textAlign: "right" }}>Hoy</th>
+                    <th style={{ padding: "4px 6px", textAlign: "right" }}>$ hoy</th>
+                    <th style={{ padding: "4px 6px", textAlign: "right" }}>Ayer</th>
+                    <th style={{ padding: "4px 6px", textAlign: "right" }}>$ ayer</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {cap.vents.map((v) => (
+                    <tr key={v.nom} style={{ borderTop: "1px solid #f1f2ef" }}>
+                      <td style={{ padding: "6px", fontWeight: 600 }}>{v.nom}</td>
+                      <td style={{ padding: "6px", textAlign: "right", fontWeight: 800, color: v.hoyN ? COL.good : "#cbd5e1" }}>{v.hoyN || "·"}</td>
+                      <td style={{ padding: "6px", textAlign: "right" }}>{v.hoyN ? money(v.hoyM) : "·"}</td>
+                      <td style={{ padding: "6px", textAlign: "right", color: "var(--texto-suave)" }}>{v.ayerN || "·"}</td>
+                      <td style={{ padding: "6px", textAlign: "right", color: "var(--texto-suave)" }}>{v.ayerN ? money(v.ayerM) : "·"}</td>
+                    </tr>
+                  ))}
+                  <tr style={{ borderTop: "2px solid var(--borde)", fontWeight: 800 }}>
+                    <td style={{ padding: "6px" }}>Total</td>
+                    <td style={{ padding: "6px", textAlign: "right" }}>{cap.hoyN}</td>
+                    <td style={{ padding: "6px", textAlign: "right" }}>{money(cap.hoyM)}</td>
+                    <td style={{ padding: "6px", textAlign: "right" }}>{cap.ayerN}</td>
+                    <td style={{ padding: "6px", textAlign: "right" }}>{money(cap.ayerM)}</td>
+                  </tr>
+                </tbody>
+              </table>
+            )}
+          <div style={{ fontSize: 11, color: "var(--texto-suave)", marginTop: 7 }}>Facturas por fecha de alta (created_at) y usuario que capturó. Excluye migraciones y cargas directas.</div>
+        </Panel>
+
         {/* Embudo del proceso */}
         <Panel span={5} titulo="Embudo del proceso — dónde está todo"
           badge={agg && <Badge nivel="warn">{(agg.porEtapa.servicio?.n || 0)} en servicio</Badge>}>
