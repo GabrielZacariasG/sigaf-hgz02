@@ -85,6 +85,7 @@ export default function NuevaFacturaPage() {
   const [pacientes, setPacientes] = useState({});       // traslados: # de pacientes por renglón
   const [acompanantes, setAcompanantes] = useState({}); // traslados: # de acompañantes por renglón
   const [filtro, setFiltro] = useState("");
+  const [grupoSel, setGrupoSel] = useState(""); // filtro por grupo del contrato (p. ej. partidas de víveres)
   const [subtotal, setSubtotal] = useState("");     // SUBTOTAL antes de IVA
   const [iva, setIva] = useState("");               // MONTO de IVA
 
@@ -273,11 +274,20 @@ export default function NuevaFacturaPage() {
     return { total, suma, conIva, sinIva, ok: conIva || sinIva };
   }, [sumaServicios, importeNum]);
 
+  // Grupos del contrato (p. ej. partidas del contrato de víveres). Si no hay, no se muestra el filtro.
+  const grupos = useMemo(() => {
+    const set = [];
+    for (const s of servicios) if (s.grupo && !set.includes(s.grupo)) set.push(s.grupo);
+    return set;
+  }, [servicios]);
+
   const serviciosFiltrados = useMemo(() => {
     const f = filtro.trim().toLowerCase();
-    if (!f) return servicios;
-    return servicios.filter((s) => s.nombre_servicio.toLowerCase().includes(f));
-  }, [servicios, filtro]);
+    return servicios.filter((s) =>
+      (!grupoSel || s.grupo === grupoSel) &&
+      (!f || s.nombre_servicio.toLowerCase().includes(f))
+    );
+  }, [servicios, filtro, grupoSel]);
 
   // El desglose es OBLIGATORIO cuando el contrato tiene catálogo de conceptos.
   // (Compra emergente / contratos sin catálogo no tienen servicios → no aplica.)
@@ -383,13 +393,17 @@ export default function NuevaFacturaPage() {
     if (folioDupFolio) { setMensaje(`El folio de proveedor "${folioProveedor.trim()}" ya fue capturado en la factura ${folioDupFolio}. No se puede duplicar.`); return; }
     if (ocDupFolio) { setMensaje(`La Orden de Compra "${ordenCompra.trim()}" ya fue capturada en la factura ${ocDupFolio}. No se puede duplicar.`); return; }
     setCargandoServ(true);
-    const { data: servs } = await supabase
+    const consultaServ = (cols) => supabase
       .from("contrato_servicios")
-      .select("id, nombre_servicio, precio_unitario")
+      .select(cols)
       .eq("contrato_id", contratoId)
       .order("orden", { ascending: true, nullsFirst: false })
       .order("nombre_servicio", { ascending: true });
+    // 'grupo' es opcional: si la columna aún no existe en la BD, se usa el formato previo.
+    let { data: servs, error: errServ } = await consultaServ("id, nombre_servicio, precio_unitario, grupo");
+    if (errServ) ({ data: servs } = await consultaServ("id, nombre_servicio, precio_unitario"));
     setServicios(servs || []);
+    setGrupoSel("");
     setCargandoServ(false);
     setPaso(2);
     if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
@@ -537,7 +551,7 @@ export default function NuevaFacturaPage() {
     setExito(null); setPaso(1);
     setProveedorId(""); setProvText(""); setProvOpen(false); setContratoId("");
     setFolioProveedor(""); setFechaFactura(""); setPeriodoInicio(""); setPeriodoFin(""); setImporte("");
-    setServicios([]); setCantidades({}); setPacientes({}); setAcompanantes({}); setFiltro(""); setSubtotal(""); setIva(""); setSelTras(new Set());
+    setServicios([]); setCantidades({}); setPacientes({}); setAcompanantes({}); setFiltro(""); setGrupoSel(""); setSubtotal(""); setIva(""); setSelTras(new Set());
     setOrdenCompra(""); setClave(""); setClaveInfo(null); setClaveMsg(""); setOcDup(""); setFolioDup(""); setMensaje(""); setBorradorAviso(false);
     try { localStorage.removeItem(DRAFT_KEY); } catch { /* noop */ }
     if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
@@ -905,6 +919,23 @@ export default function NuevaFacturaPage() {
                     : desglose.sinIva
                       ? `✓ La suma del desglose (${money(sumaServicios)}) coincide con el SUBTOTAL — los precios de este contrato son sin IVA; con IVA (×1.16) = ${money(sumaServicios * 1.16)} = el TOTAL de la factura.`
                       : `✗ La suma del desglose (${money(sumaServicios)}) no cuadra: ni con el TOTAL (dif. ${money(sumaServicios - desglose.total)}) ni como SUBTOTAL + IVA (dif. ${money(sumaServicios * 1.16 - desglose.total)}).`}
+                </div>
+              )}
+              {grupos.length > 0 && (
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 6, margin: "8px 0 2px", alignItems: "center" }}>
+                  <span style={{ fontSize: 12, color: "var(--texto-suave)", marginRight: 2 }}>Grupo:</span>
+                  {[""].concat(grupos).map((g) => {
+                    const activo = grupoSel === g;
+                    const n = g ? servicios.filter((s) => s.grupo === g).length : servicios.length;
+                    return (
+                      <button key={g || "todos"} type="button" onClick={() => setGrupoSel(g)}
+                        style={{ fontSize: 12.5, fontWeight: activo ? 700 : 500, padding: "5px 11px", borderRadius: 16, cursor: "pointer",
+                          border: `1px solid ${activo ? "var(--verde)" : "var(--borde)"}`,
+                          background: activo ? "var(--verde)" : "var(--blanco)", color: activo ? "#fff" : "var(--texto)" }}>
+                        {g || "Todos"} <span style={{ opacity: .7 }}>({n})</span>
+                      </button>
+                    );
+                  })}
                 </div>
               )}
               <input type="text" placeholder="Buscar servicio…" value={filtro} onChange={(e) => setFiltro(e.target.value)}
