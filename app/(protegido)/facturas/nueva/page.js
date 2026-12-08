@@ -103,7 +103,7 @@ export default function NuevaFacturaPage() {
     (async () => {
       const { data, error } = await supabase
         .from("contratos")
-        .select("id, numero_interno, adquisicion_servicio, proveedor_id, partida_id, sin_folios_subrogacion, proveedores ( id, razon_social ), partidas ( id, cuenta_finat, cuenta_prei, centro_costo, nombre, capitulo_id, capitulos ( id, nombre ) )")
+        .select("id, numero_interno, adquisicion_servicio, proveedor_id, partida_id, sin_folios_subrogacion, vigencia_inicio, vigencia_fin, proveedores ( id, razon_social ), partidas ( id, cuenta_finat, cuenta_prei, centro_costo, nombre, capitulo_id, capitulos ( id, nombre ) )")
         .order("numero_interno", { ascending: true });
       if (!activo) return;
       if (error) { setMensaje("No se pudieron cargar los contratos: " + error.message); }
@@ -378,6 +378,10 @@ export default function NuevaFacturaPage() {
       // El periodo solo se pide fuera de Compra Emergente.
       if (!periodoInicio || !periodoFin) return "Indica el periodo (fecha inicio y fecha fin).";
       if (periodoFin < periodoInicio) return "La fecha fin no puede ser anterior a la fecha inicio.";
+      // El periodo del servicio debe caer dentro de la vigencia del contrato (atrapa dedazos de año, p. ej. 2626).
+      const vIni = contratoSel.vigencia_inicio, vFin = contratoSel.vigencia_fin;
+      if (vIni && vFin && (periodoInicio < vIni || periodoFin > vFin))
+        return `El periodo (${periodoInicio} a ${periodoFin}) cae fuera de la vigencia del contrato (${vIni} a ${vFin}). Revisa las fechas.`;
     }
     if (Number.isNaN(parseFloat(importe))) return "Captura un importe (total con IVA) válido.";
     return null;
