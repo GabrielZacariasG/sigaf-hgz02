@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../../lib/supabaseClient";
 import { siguienteFolioSerie, FOLIO_PENDIENTE } from "../../../lib/folios";
+import { cargarJefeContrato } from "../../../lib/bandejaScope";
 
 const money = (n) => (Number(n) || 0).toLocaleString("es-MX", { style: "currency", currency: "MXN" });
 const hoy = () => new Date().toLocaleDateString("es-MX", { day: "2-digit", month: "long", year: "numeric" });
@@ -14,6 +15,7 @@ export default function ValidacionServicioPage() {
   const [jefes, setJefes] = useState([]);
   const [jefeId, setJefeId] = useState("");
   const [asignados, setAsignados] = useState(null); // set de proveedor_id del jefe (null = sin cargar)
+  const [divididos, setDivididos] = useState({ split: new Set(), mios: new Set() }); // contratos divididos (jefe_contrato)
   const [facturas, setFacturas] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [mensaje, setMensaje] = useState("");
@@ -60,10 +62,11 @@ export default function ValidacionServicioPage() {
 
   // al elegir jefe, cargar sus proveedores asignados
   useEffect(() => {
-    if (!jefeId) { setAsignados(null); return; }
+    if (!jefeId) { setAsignados(null); setDivididos({ split: new Set(), mios: new Set() }); return; }
     (async () => {
       const { data } = await supabase.from("jefe_proveedor").select("proveedor_id").eq("jefe_id", jefeId);
       setAsignados(new Set((data || []).map((r) => r.proveedor_id)));
+      setDivididos(await cargarJefeContrato(jefeId));
     })();
   }, [jefeId]);
 
@@ -126,6 +129,8 @@ export default function ValidacionServicioPage() {
     const esCE = (f) => (f.capitulos?.nombre || "") === "Compra Emergente";
     const visible = (f) => {
       if (esCE(f)) return f.ce_destino === "abastecimiento" && esAbasto; // CE solo si va a Abasto y este jefe ES Abasto
+      // Contrato dividido (jefe_contrato): solo lo ve el jefe dueño, sin importar el proveedor
+      if (divididos.split.has(f.contrato_id)) return divididos.mios.has(f.contrato_id);
       if (asignados && asignados.size > 0) return asignados.has(f.proveedor_id); // no-CE: por proveedor asignado
       return true; // sin asignación: todas las no-CE
     };
@@ -140,7 +145,7 @@ export default function ValidacionServicioPage() {
       }
       return true;
     });
-  }, [facturas, jefeId, asignados, busqueda, fProv, esAbasto]);
+  }, [facturas, jefeId, asignados, divididos, busqueda, fProv, esAbasto]);
 
   // "Todas las enviadas": pendientes (⏳) + validadas (✓/✗), con su oficio.
   const todas = useMemo(() => {

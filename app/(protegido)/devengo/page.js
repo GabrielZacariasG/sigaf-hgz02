@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../../lib/supabaseClient";
+import { cargarJefeContrato, contratoVisible } from "../../../lib/bandejaScope";
 
 // Captura de DEVENGO de víveres (Nutrición): por contrato → semana → producto.
 // cantidad × precio del catálogo = costo devengado. Mientras no tenga factura,
@@ -63,6 +64,9 @@ export default function DevengoPage() {
       const qp = supabase.from("jefe_proveedor").select("proveedor_id");
       const { data: jp } = miJefeId ? await qp.eq("jefe_id", miJefeId) : await qp;
       const provSet = new Set((jp || []).map((r) => r.proveedor_id));
+      // contratos divididos (jefe_contrato): sobrescriben la regla por proveedor
+      const { split, mios } = await cargarJefeContrato(miJefeId);
+      const scope = { esJefe: !!miJefeId, prov: provSet, split, mios };
 
       // contratos con catálogo (paginado: PostgREST corta a 1000 filas)
       const ids = new Set();
@@ -80,10 +84,10 @@ export default function DevengoPage() {
         .select("id, numero_interno, adquisicion_servicio, vigencia_inicio, vigencia_fin, proveedor_id, proveedores ( razon_social )")
         .in("id", lista).order("numero_interno", { ascending: true });
 
-      // filtra por proveedores asignados. Respaldo: si no hay NINGÚN asignado en
-      // todo el sistema (jefe_proveedor vacío), Presupuesto ve todos para no quedar en blanco.
-      let filtrados = (cons || []).filter((c) => provSet.has(c.proveedor_id));
-      if (!filtrados.length && !miJefeId && provSet.size === 0) filtrados = cons || [];
+      // filtra por la regla de bandeja (contrato dividido → su jefe; si no, por proveedor).
+      // Respaldo: si no hay NINGUNA asignación en el sistema, Presupuesto ve todos.
+      let filtrados = (cons || []).filter((c) => contratoVisible(scope, c.id, c.proveedor_id));
+      if (!filtrados.length && !miJefeId && provSet.size === 0 && split.size === 0) filtrados = cons || [];
       setSinAsignados(!!miJefeId && filtrados.length === 0);
       setContratos(filtrados);
       setCargandoCat(false);
