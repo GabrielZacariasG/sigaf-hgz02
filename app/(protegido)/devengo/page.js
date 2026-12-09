@@ -38,6 +38,14 @@ export default function DevengoPage() {
   const [mensaje, setMensaje] = useState("");
   const [acumulado, setAcumulado] = useState(null); // devengo pendiente total del contrato
 
+  // Pestañas y resumen / facturación (Fase 3)
+  const [modo, setModo] = useState("capturar"); // "capturar" | "resumen"
+  const [detalle, setDetalle] = useState([]);           // todas las entregas del contrato
+  const [facturasContrato, setFacturasContrato] = useState([]);
+  const [facturaSel, setFacturaSel] = useState("");     // factura a la que se enlaza
+  const [sel, setSel] = useState(new Set());            // entregas seleccionadas para enlazar
+  const [accion, setAccion] = useState("");             // aviso de enlace
+
   const contratoSel = useMemo(() => contratos.find((c) => c.id === contratoId) || null, [contratos, contratoId]);
 
   const [esJefe, setEsJefe] = useState(false);
@@ -110,6 +118,7 @@ export default function DevengoPage() {
       setCargandoServ(false);
       await cargarSemana(contratoId, semanaInicio, esNd15);
       await cargarAcumulado(contratoId);
+      await cargarResumen(contratoId);
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [contratoId]);
@@ -134,6 +143,44 @@ export default function DevengoPage() {
       .select("devengo_pendiente").eq("contrato_id", cid);
     setAcumulado((data || []).reduce((t, r) => t + num(r.devengo_pendiente), 0));
   }
+
+  // Resumen: todas las entregas del contrato + las facturas para enlazar
+  async function cargarResumen(cid) {
+    const [{ data: det }, { data: facs }] = await Promise.all([
+      supabase.from("devengo_viveres")
+        .select("id, semana_inicio, semana_fin, es_nd15, cantidad, precio_unitario, costo, factura_id, contrato_servicios ( nombre_servicio, grupo ), facturas ( folio_ingreso, folio_proveedor )")
+        .eq("contrato_id", cid).order("semana_inicio", { ascending: true }),
+      supabase.from("facturas")
+        .select("id, folio_ingreso, folio_proveedor, importe_factura, fecha_factura")
+        .eq("contrato_id", cid).order("fecha_factura", { ascending: false }),
+    ]);
+    setDetalle(det || []); setFacturasContrato(facs || []); setSel(new Set());
+  }
+
+  async function enlazar() {
+    if (!facturaSel || sel.size === 0) { setAccion("Elige una factura y al menos una entrega."); return; }
+    const { error } = await supabase.from("devengo_viveres").update({ factura_id: facturaSel }).in("id", [...sel]);
+    if (error) { setAccion("No se pudo enlazar: " + error.message); return; }
+    setAccion(`${sel.size} entrega(s) enlazadas a la factura.`);
+    await cargarResumen(contratoId); await cargarAcumulado(contratoId);
+  }
+
+  async function desenlazar(id) {
+    const { error } = await supabase.from("devengo_viveres").update({ factura_id: null }).eq("id", id);
+    if (error) { setAccion("No se pudo desenlazar: " + error.message); return; }
+    await cargarResumen(contratoId); await cargarAcumulado(contratoId);
+  }
+
+  // Totales del resumen
+  const resumen = useMemo(() => {
+    let dev = 0, pend = 0, fact = 0;
+    for (const d of detalle) { const c = num(d.costo); dev += c; if (d.factura_id) fact += c; else pend += c; }
+    return { dev, pend, fact };
+  }, [detalle]);
+  const pendientes = useMemo(() => detalle.filter((d) => !d.factura_id), [detalle]);
+  const ligadasAFactura = useMemo(() => detalle.filter((d) => d.factura_id === facturaSel), [detalle, facturaSel]);
+  const sumaSel = useMemo(() => pendientes.filter((d) => sel.has(d.id)).reduce((t, d) => t + num(d.costo), 0), [pendientes, sel]);
+  const facSelObj = useMemo(() => facturasContrato.find((f) => f.id === facturaSel), [facturasContrato, facturaSel]);
 
   const grupos = useMemo(() => {
     const set = [];
@@ -186,6 +233,7 @@ export default function DevengoPage() {
     if (err) { setMensaje("No se pudo guardar: " + err.message); return; }
     setMensaje(`Guardado · ${upserts.length} producto(s) · ${money(totalSemana)} esta semana.`);
     await cargarAcumulado(contratoId);
+    await cargarResumen(contratoId);
   }
 
   const card = { background: "#fff", border: "1px solid #e4ebe7", borderRadius: 12, padding: 16, marginBottom: 14 };
@@ -237,6 +285,17 @@ export default function DevengoPage() {
       </div>
 
       {contratoId && (
+        <div style={{ display: "flex", gap: 8, marginBottom: 14 }}>
+          {[["capturar", "✍️ Capturar"], ["resumen", "📋 Resumen y facturar"]].map(([k, t]) => (
+            <button key={k} onClick={() => setModo(k)}
+              style={{ border: "1px solid " + (modo === k ? "#0e6b44" : "#cfe0d6"), background: modo === k ? "#0e6b44" : "#fff", color: modo === k ? "#fff" : "#1c2521", borderRadius: 8, padding: "8px 16px", fontSize: 13.5, fontWeight: modo === k ? 700 : 400, cursor: "pointer" }}>
+              {t}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {contratoId && modo === "capturar" && (
         <div style={card}>
           {grupos.length > 0 && (
             <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 10 }}>
@@ -299,6 +358,106 @@ export default function DevengoPage() {
           </div>
           {mensaje && <div style={{ marginTop: 8, fontSize: 13, color: mensaje.startsWith("No se pudo") ? "var(--rojo,#c0392b)" : "#0e6b44" }}>{mensaje}</div>}
         </div>
+      )}
+
+      {contratoId && modo === "resumen" && (
+        <>
+          <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginBottom: 14 }}>
+            {[["Devengado total", resumen.dev, "#0e6b44"], ["Pendiente de facturar", resumen.pend, "#6d28d9"], ["Ya facturado", resumen.fact, "#2563eb"]].map(([t, v, color]) => (
+              <div key={t} style={{ ...card, flex: 1, minWidth: 180, marginBottom: 0 }}>
+                <div style={{ fontSize: 12, color: "#6b776f" }}>{t}</div>
+                <div style={{ fontSize: 22, fontWeight: 700, color }}>{money(v)}</div>
+              </div>
+            ))}
+          </div>
+
+          <div style={card}>
+            <h3 style={{ margin: "0 0 4px", fontSize: 15 }}>Enlazar entregas a una factura</h3>
+            <p style={{ color: "#6b776f", fontSize: 12.5, marginTop: 0 }}>
+              Cuando llega la factura, marca qué entregas cubre: dejan de ser devengo y pasan a gasto facturado.
+            </p>
+            <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", marginBottom: 10 }}>
+              <select value={facturaSel} onChange={(e) => { setFacturaSel(e.target.value); setSel(new Set()); }}
+                style={{ padding: "8px 10px", borderRadius: 8, border: "1px solid #cfe0d6", minWidth: 320, fontSize: 13 }}>
+                <option value="">Elige la factura…</option>
+                {facturasContrato.map((f) => (
+                  <option key={f.id} value={f.id}>{f.folio_ingreso} · {f.folio_proveedor || "s/folio prov"} · {money(f.importe_factura)}</option>
+                ))}
+              </select>
+              <button onClick={enlazar} disabled={!facturaSel || sel.size === 0}
+                style={{ background: "#0e6b44", color: "#fff", border: "none", borderRadius: 8, padding: "8px 16px", fontSize: 13.5, cursor: (!facturaSel || sel.size === 0) ? "default" : "pointer", opacity: (!facturaSel || sel.size === 0) ? 0.5 : 1 }}>
+                Enlazar {sel.size > 0 ? `(${sel.size})` : ""}
+              </button>
+              {facSelObj && <span style={{ fontSize: 12.5, color: "#6b776f" }}>Seleccionado: <strong>{money(sumaSel)}</strong> · factura <strong>{money(facSelObj.importe_factura)}</strong></span>}
+            </div>
+
+            {facturaSel ? (
+              <>
+                <div style={{ fontSize: 12.5, color: "#6b776f", marginBottom: 4 }}>Entregas pendientes (marca las que cubre esta factura):</div>
+                <div style={{ maxHeight: 220, overflowY: "auto", border: "1px solid #eef2f0", borderRadius: 8, marginBottom: 10 }}>
+                  <table style={{ width: "100%", borderCollapse: "collapse" }}>
+                    <tbody>
+                      {pendientes.map((d) => (
+                        <tr key={d.id}>
+                          <td style={{ ...td, width: 30 }}><input type="checkbox" checked={sel.has(d.id)} onChange={(e) => setSel((s) => { const n = new Set(s); if (e.target.checked) n.add(d.id); else n.delete(d.id); return n; })} /></td>
+                          <td style={td}>{d.contrato_servicios?.nombre_servicio}</td>
+                          <td style={{ ...td, color: "#6b776f" }}>{fechaTxt(d.semana_inicio)}{d.es_nd15 ? " (ND15)" : ""}</td>
+                          <td style={{ ...td, textAlign: "right" }}>{num(d.cantidad)}</td>
+                          <td style={{ ...td, textAlign: "right", fontWeight: 600 }}>{money(d.costo)}</td>
+                        </tr>
+                      ))}
+                      {pendientes.length === 0 && <tr><td style={td} colSpan={5}>No hay entregas pendientes.</td></tr>}
+                    </tbody>
+                  </table>
+                </div>
+                {ligadasAFactura.length > 0 && (
+                  <div style={{ fontSize: 12.5, color: "#6b776f" }}>Ya enlazadas a esta factura:
+                    <div style={{ marginTop: 4 }}>
+                      {ligadasAFactura.map((d) => (
+                        <div key={d.id} style={{ display: "flex", justifyContent: "space-between", padding: "3px 0" }}>
+                          <span>{d.contrato_servicios?.nombre_servicio} · {fechaTxt(d.semana_inicio)} · {money(d.costo)}</span>
+                          <button onClick={() => desenlazar(d.id)} style={{ border: "none", background: "transparent", color: "#c0392b", cursor: "pointer", fontSize: 12 }}>Quitar</button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </>
+            ) : <div style={{ fontSize: 12.5, color: "#6b776f" }}>Elige una factura para enlazar sus entregas.</div>}
+            {accion && <div style={{ marginTop: 8, fontSize: 13, color: accion.startsWith("No se pudo") ? "#c0392b" : "#0e6b44" }}>{accion}</div>}
+          </div>
+
+          <div style={card}>
+            <h3 style={{ margin: "0 0 8px", fontSize: 15 }}>Detalle del devengo ({detalle.length} entregas)</h3>
+            <div style={{ maxHeight: 420, overflowY: "auto", border: "1px solid #eef2f0", borderRadius: 8 }}>
+              <table style={{ width: "100%", borderCollapse: "collapse" }}>
+                <thead style={{ position: "sticky", top: 0, background: "#f6faf8" }}>
+                  <tr>
+                    <th style={th}>Producto</th>
+                    {grupos.length > 0 && <th style={th}>Grupo</th>}
+                    <th style={th}>Semana</th>
+                    <th style={{ ...th, textAlign: "right" }}>Cant.</th>
+                    <th style={{ ...th, textAlign: "right" }}>Costo</th>
+                    <th style={th}>Estado</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {detalle.map((d) => (
+                    <tr key={d.id}>
+                      <td style={td}>{d.contrato_servicios?.nombre_servicio}</td>
+                      {grupos.length > 0 && <td style={{ ...td, color: "#6b776f" }}>{d.contrato_servicios?.grupo || ""}</td>}
+                      <td style={{ ...td, color: "#6b776f" }}>{fechaTxt(d.semana_inicio)}{d.es_nd15 ? " (ND15)" : ""}</td>
+                      <td style={{ ...td, textAlign: "right" }}>{num(d.cantidad)}</td>
+                      <td style={{ ...td, textAlign: "right", fontWeight: 600 }}>{money(d.costo)}</td>
+                      <td style={td}>{d.factura_id ? <span style={{ color: "#2563eb" }}>Facturado · {d.facturas?.folio_ingreso || "✓"}</span> : <span style={{ color: "#6d28d9" }}>Pendiente</span>}</td>
+                    </tr>
+                  ))}
+                  {detalle.length === 0 && <tr><td style={td} colSpan={6}>Aún no hay devengo capturado para este contrato.</td></tr>}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </>
       )}
     </div>
   );
