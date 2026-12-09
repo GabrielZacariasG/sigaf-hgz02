@@ -39,12 +39,32 @@ export default function DevengoPage() {
 
   const contratoSel = useMemo(() => contratos.find((c) => c.id === contratoId) || null, [contratos, contratoId]);
 
-  // 1) Contratos capturables = los que tienen catálogo (contrato_servicios).
-  //    PostgREST corta a 1000 filas: se pagina para no perder contratos (hay
-  //    >1000 conceptos entre todos los contratos).
+  const [esJefe, setEsJefe] = useState(false);
+  const [sinAsignados, setSinAsignados] = useState(false);
+
+  // 1) Contratos capturables = con catálogo (contrato_servicios) Y del propio
+  //    jefe de servicio (jefe_proveedor). Cada quien ve solo lo suyo; Presupuesto
+  //    ve todos los contratos que algún jefe tiene asignados.
   useEffect(() => {
     (async () => {
-      setCargandoCat(true);
+      setCargandoCat(true); setSinAsignados(false);
+      // ¿quién soy? ¿jefe de servicio?
+      const { data: { session } } = await supabase.auth.getSession();
+      const email = (session?.user?.email || "").toLowerCase();
+      const matricula = email.includes("@") ? email.split("@")[0] : email;
+      let miJefeId = null;
+      if (email) {
+        const { data: js } = await supabase.from("jefes_servicio").select("id")
+          .or(`email.eq.${email},matricula.eq.${matricula}`).eq("activo", true).limit(1);
+        miJefeId = js?.[0]?.id || null;
+      }
+      setEsJefe(!!miJefeId);
+      // proveedores permitidos
+      const qp = supabase.from("jefe_proveedor").select("proveedor_id");
+      const { data: jp } = miJefeId ? await qp.eq("jefe_id", miJefeId) : await qp;
+      const provSet = new Set((jp || []).map((r) => r.proveedor_id));
+
+      // contratos con catálogo (paginado: PostgREST corta a 1000 filas)
       const ids = new Set();
       const PAGE = 1000;
       for (let desde = 0; ; desde += PAGE) {
@@ -57,9 +77,15 @@ export default function DevengoPage() {
       const lista = [...ids];
       if (!lista.length) { setContratos([]); setCargandoCat(false); return; }
       const { data: cons } = await supabase.from("contratos")
-        .select("id, numero_interno, adquisicion_servicio, vigencia_inicio, vigencia_fin, proveedores ( razon_social )")
+        .select("id, numero_interno, adquisicion_servicio, vigencia_inicio, vigencia_fin, proveedor_id, proveedores ( razon_social )")
         .in("id", lista).order("numero_interno", { ascending: true });
-      setContratos(cons || []);
+
+      // filtra por proveedores asignados. Respaldo: si no hay NINGÚN asignado en
+      // todo el sistema (jefe_proveedor vacío), Presupuesto ve todos para no quedar en blanco.
+      let filtrados = (cons || []).filter((c) => provSet.has(c.proveedor_id));
+      if (!filtrados.length && !miJefeId && provSet.size === 0) filtrados = cons || [];
+      setSinAsignados(!!miJefeId && filtrados.length === 0);
+      setContratos(filtrados);
       setCargandoCat(false);
     })();
   }, []);
@@ -193,6 +219,11 @@ export default function DevengoPage() {
             Entrega de quincena (ND15)
           </label>
         </div>
+        {sinAsignados && (
+          <div style={{ marginTop: 10, fontSize: 12.5, color: "#b7791f", background: "#fff8e6", border: "1px solid #f0e2bd", borderRadius: 8, padding: "8px 10px" }}>
+            No tienes contratos asignados. Pide a Presupuesto que te asigne tus proveedores en <strong>Catálogos</strong> para capturar tu devengo.
+          </div>
+        )}
         {contratoSel && (
           <div style={{ marginTop: 10, fontSize: 12.5, color: "#6b776f" }}>
             Vigencia {fechaTxt(contratoSel.vigencia_inicio)} al {fechaTxt(contratoSel.vigencia_fin)}
