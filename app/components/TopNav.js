@@ -18,7 +18,10 @@ const CARGO = {
 // Menús por rol. Un item con `items` es un desplegable.
 function menuPara(perfil) {
   if (perfil === "admin") return [{ label: "Panel de dirección", href: "/admin", icon: "📊" }];
-  if (perfil === "jefe") return [{ label: "Validación del servicio", href: "/validacion", icon: "✔️" }];
+  if (perfil === "jefe") return [
+    { label: "Validación del servicio", href: "/validacion", icon: "✔️" },
+    { label: "Devengo de víveres", href: "/devengo", icon: "🥦" },
+  ];
   if (perfil === "auo") return [
     { label: "Inicio", href: "/", icon: "◧" },
     { label: "Facturas", icon: "🧾", items: [
