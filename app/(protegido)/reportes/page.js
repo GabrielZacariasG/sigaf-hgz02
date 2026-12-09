@@ -7,6 +7,7 @@ import { cargarTraslados, clasificar, scaceContraFacturas, CUENTAN, NOMBRE_CIUDA
 import { agruparComprobantes, cruzar } from "../../../lib/nap";
 import ConciliacionProveedor, { descargarConciliacionWord } from "../../../lib/ConciliacionProveedor";
 import { leerReporteCE, cruzarCE, armarReporteCE } from "../../../lib/cruceCompraEmergente";
+import BotonPresentacion from "../../../lib/presentacion/BotonPresentacion";
 
 const money = (n) => (Number(n) || 0).toLocaleString("es-MX", { style: "currency", currency: "MXN" });
 const hoy = () => new Date();
@@ -663,6 +664,7 @@ export default function ReportesPage() {
       <div className="no-print" style={{ fontSize: 13, marginBottom: 6 }}><Link href="/" style={{ color: "var(--verde)" }}>← Panel</Link></div>
       <h1 className="no-print" style={{ fontSize: 22, margin: 0 }}>Reportes</h1>
       <p className="no-print" style={{ fontSize: 13, color: "var(--texto-suave)", marginTop: 4 }}>Elige un reporte, aplica filtros y descárgalo en Excel o PDF.</p>
+      <BotonPresentacion />
 
       <div style={{ display: "flex", gap: 16, marginTop: 12, flexWrap: "wrap", alignItems: "flex-start" }}>
         {/* Catálogo de reportes */}
