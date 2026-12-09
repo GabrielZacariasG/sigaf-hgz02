@@ -39,16 +39,26 @@ export default function DevengoPage() {
 
   const contratoSel = useMemo(() => contratos.find((c) => c.id === contratoId) || null, [contratos, contratoId]);
 
-  // 1) Contratos capturables = los que tienen catálogo (contrato_servicios)
+  // 1) Contratos capturables = los que tienen catálogo (contrato_servicios).
+  //    PostgREST corta a 1000 filas: se pagina para no perder contratos (hay
+  //    >1000 conceptos entre todos los contratos).
   useEffect(() => {
     (async () => {
       setCargandoCat(true);
-      const { data: cs } = await supabase.from("contrato_servicios").select("contrato_id");
-      const ids = [...new Set((cs || []).map((r) => r.contrato_id))];
-      if (!ids.length) { setContratos([]); setCargandoCat(false); return; }
+      const ids = new Set();
+      const PAGE = 1000;
+      for (let desde = 0; ; desde += PAGE) {
+        const { data, error } = await supabase.from("contrato_servicios")
+          .select("contrato_id").range(desde, desde + PAGE - 1);
+        if (error || !data || !data.length) break;
+        for (const r of data) ids.add(r.contrato_id);
+        if (data.length < PAGE) break;
+      }
+      const lista = [...ids];
+      if (!lista.length) { setContratos([]); setCargandoCat(false); return; }
       const { data: cons } = await supabase.from("contratos")
         .select("id, numero_interno, adquisicion_servicio, vigencia_inicio, vigencia_fin, proveedores ( razon_social )")
-        .in("id", ids).order("numero_interno", { ascending: true });
+        .in("id", lista).order("numero_interno", { ascending: true });
       setContratos(cons || []);
       setCargandoCat(false);
     })();
