@@ -533,7 +533,7 @@ export default function ReportesPage() {
         }
         if (!ctos.length) { setMsg(filtros.proveedor || filtros.contrato ? "No encontré contratos con esos filtros." : "Elige un proveedor o un contrato a conciliar."); setGenerando(false); return; }
         const idset = new Set(ctos.map((c) => c.id));
-        // Las devueltas al proveedor no son adeudo (el proveedor debe refacturar): van en su propia sección, fuera de los totales.
+        // Las devueltas al proveedor no entran al acta: nunca se registraron en FINAT (sin CR); el proveedor manda otra factura.
         const todasCto = facturas.filter((f) => idset.has(f.contrato_id));
         const devueltasF = todasCto.filter((f) => f.estatus_general === "devuelta_proveedor");
         const suyas = todasCto.filter((f) => f.estatus_general !== "devuelta_proveedor");
@@ -553,13 +553,13 @@ export default function ReportesPage() {
           titulo: ctos.length === 1 ? `Acto conciliatorio · Contrato ${contratosDatos[0].num}` : `Acto conciliatorio · ${prov} (${ctos.length} contratos)`,
           resumen: `${prov} · Total ${money(total)} · Pagado ${money(pagado)} · Adeudo ${money(adeudo)}`,
           nota: "Revisa los datos y genera el documento institucional (con membrete y firmas). El representante legal y las horas se capturan al generar el acta."
-            + (devueltasF.length ? ` Hay ${devueltasF.length} factura(s) devuelta(s) al proveedor por ${money(sum(devueltasF))}: salen en el acta en su propia sección (pendientes de refacturar) y no suman al adeudo.` : ""),
+            + (devueltasF.length ? ` No se incluyen ${devueltasF.length} factura(s) devuelta(s) al proveedor por ${money(sum(devueltasF))} (${devueltasF.map((f) => f.folio_proveedor || f.folio_ingreso).join(", ")}): no se registraron en FINAT; revisa si el proveedor ya las refacturó.` : ""),
           columns: [
             { key: "contrato", label: "Contrato" }, { key: "folio", label: "Folio factura" }, { key: "fecha", label: "Fecha" }, { key: "importe", label: "Importe", money: true, align: "right" },
             { key: "cr", label: "Contra recibo" }, { key: "fpago", label: "Fecha pago" }, { key: "situacion", label: "Situación" },
           ],
           rows, totales: { contrato: `TOTAL (${rows.length})`, importe: total },
-          acta: { proveedor: prov, contratos: contratosDatos, total, pagado, adeudo, pagadas: pagadasF.map(aFila), pendientes: pendientesF.map(aFila), devueltas: devueltasF.slice().sort(porFecha).map((f) => ({ ...aFila(f), fdev: f.fecha_devolucion || "", motivo: f.motivo_devolucion || "" })) },
+          acta: { proveedor: prov, contratos: contratosDatos, total, pagado, adeudo, pagadas: pagadasF.map(aFila), pendientes: pendientesF.map(aFila) },
         });
       }
     } catch (e) { setMsg("Error al generar: " + e.message); }
