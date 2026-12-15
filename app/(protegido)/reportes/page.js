@@ -546,7 +546,7 @@ export default function ReportesPage() {
         const pagadasF = suyas.filter((f) => f.estatus_general === "gasto_reflejado").sort(porFecha);
         const pendientesF = suyas.filter((f) => f.estatus_general !== "gasto_reflejado").sort(porFecha);
         const total = sum(suyas), pagado = sum(pagadasF), adeudo = Math.round((total - pagado) * 100) / 100;
-        const contratosDatos = ctos.map((c) => { const fs = suyas.filter((f) => f.contrato_id === c.id); const t = sum(fs); const p = sum(fs.filter((f) => f.estatus_general === "gasto_reflejado")); return { num: numDe(c), sai: c.numero_interno || "", administrador: c.administrador_contrato || "", total: t, pagado: p, adeudo: Math.round((t - p) * 100) / 100 }; });
+        const contratosDatos = ctos.map((c) => { const fs = suyas.filter((f) => f.contrato_id === c.id); const t = sum(fs); const p = sum(fs.filter((f) => f.estatus_general === "gasto_reflejado")); return { num: numDe(c), sai: c.numero_interno || "", administrador: c.administrador_contrato || "", pasivo: c.vigencia_fin && c.vigencia_fin < "2026-01-01" ? Number(String(c.vigencia_fin).slice(0, 4)) : null, total: t, pagado: p, adeudo: Math.round((t - p) * 100) / 100 }; });
         const rows = suyas.slice().sort(porFecha).map((f) => { const c = ctoDe(f); return { contrato: c ? numDe(c) : "—", folio: f.folio_proveedor || "—", fecha: f.periodo_inicio ? fISO(f.periodo_inicio) : "—", importe: Number(f.importe_factura) || 0, cr: f.cr_contrarecibo || "—", fpago: f.fecha_pago ? fISO(f.fecha_pago) : "—", situacion: situacionDe(f) }; });
         const prov = ctos[0].prov;
         setRes({
