@@ -271,10 +271,32 @@ export default function Pliegos({ gastos, precarga, comisionados, reembolsos = [
       {reciboDe && (
         <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.35)", zIndex: 1000, overflow: "auto", padding: "16px 0" }} onClick={(e) => { if (e.target === e.currentTarget) setReciboDe(null); }}>
           <div className="recibo-modal" style={{ maxWidth: "23cm", margin: "0 auto" }}>
-            <div className="no-print" style={{ display: "flex", gap: 8, flexWrap: "wrap", margin: "0 auto 10px", maxWidth: "21.6cm", padding: "0 0.2cm" }}>
+            <div
+              className="no-print"
+              style={{
+                position: "sticky",
+                top: 0,
+                zIndex: 2,
+                display: "flex",
+                alignItems: "center",
+                gap: 12,
+                margin: "0 auto 14px",
+                maxWidth: "21.6cm",
+                padding: "10px 14px",
+                background: "var(--blanco)",
+                border: "1px solid var(--borde)",
+                borderRadius: 12,
+                boxShadow: "0 6px 20px rgba(0,0,0,.18)",
+              }}
+            >
+              <div style={{ display: "flex", flexDirection: "column", minWidth: 0, flex: 1 }}>
+                <span style={{ fontSize: 11, color: "var(--texto-suave)", textTransform: "uppercase", letterSpacing: ".04em" }}>Recibo de pago</span>
+                <span style={{ fontSize: 14, fontWeight: 700, color: "var(--texto)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                  {reciboDe.folio} · {reciboDe.persona}
+                </span>
+              </div>
               <button className="boton secundario" onClick={() => setReciboDe(null)}>← Cerrar</button>
-              <button className="boton" onClick={() => window.print()}>Imprimir / Guardar PDF</button>
-              <span style={{ fontSize: 12.5, color: "#fff", alignSelf: "center" }}>Recibo de {reciboDe.folio} · {reciboDe.persona}</span>
+              <button className="boton" onClick={() => window.print()}>🖨️ Imprimir / Guardar PDF</button>
             </div>
             <ReciboPliego pliego={reciboDe} />
           </div>
