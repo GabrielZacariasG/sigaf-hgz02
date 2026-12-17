@@ -38,14 +38,20 @@ const Badge = ({ nivel, children }) => {
   const bg = { good: "#e3f5ee", warn: "#faeeda", bad: "#fbebeb", neutral: "#eef0ee" }[nivel] || "#eef0ee";
   return <span style={{ marginLeft: "auto", display: "inline-flex", alignItems: "center", gap: 5, fontSize: 10.5, fontWeight: 700, padding: "3px 9px", borderRadius: 5, textTransform: "uppercase", letterSpacing: ".4px", background: bg, color: c }}>{children}</span>;
 };
-const Panel = ({ titulo, badge, children, span = 4 }) => (
-  <div style={{ gridColumn: `span ${span}`, background: "var(--blanco)", border: "1px solid var(--borde)", borderRadius: 10, padding: "13px 15px" }}>
-    <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
-      <span style={{ fontSize: 14, fontWeight: 700 }}>{titulo}</span>{badge}
+const Panel = ({ titulo, badge, children, span = 4, href }) => {
+  const inner = (
+    <div style={{ gridColumn: href ? undefined : `span ${span}`, height: href ? "100%" : undefined, boxSizing: "border-box", background: "var(--blanco)", border: "1px solid var(--borde)", borderRadius: 10, padding: "13px 15px", ...(href ? { textDecoration: "none", color: "inherit", display: "block", transition: "border-color .12s, box-shadow .12s", cursor: "pointer" } : {}) }}
+      {...(href ? { onMouseEnter: (e) => { e.currentTarget.style.borderColor = "#cbd5c6"; e.currentTarget.style.boxShadow = "0 1px 6px rgba(0,0,0,.06)"; }, onMouseLeave: (e) => { e.currentTarget.style.borderColor = "var(--borde)"; e.currentTarget.style.boxShadow = "none"; } } : {})}>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
+        <span style={{ fontSize: 14, fontWeight: 700 }}>{titulo}</span>{badge}
+      </div>
+      {children}
     </div>
-    {children}
-  </div>
-);
+  );
+  return href
+    ? <Link href={href} style={{ gridColumn: `span ${span}`, textDecoration: "none" }}>{inner}</Link>
+    : inner;
+};
 const Fila = ({ n, nivel = "neutral", titulo, sub, href }) => {
   const c = COL[nivel] || COL.neutral;
   const inner = (
@@ -255,11 +261,12 @@ export default function Tablero({ a }) {
         </Panel>
 
         {/* Pasivo 2027 */}
-        <Panel span={3} titulo="Pasivo 2027"
+        <Panel span={3} titulo="Pasivo 2027" href="/pasivo"
           badge={<Badge nivel="warn">cierre</Badge>}>
           {!agg ? <p style={{ fontSize: 13, color: "var(--texto-suave)" }}>Cargando…</p> : <>
             <div style={{ fontSize: 26, fontWeight: 800, lineHeight: 1 }}>{money(agg.pasivoM)}</div>
             <div style={{ fontSize: 11.5, color: "var(--texto-suave)", marginTop: 3 }}>{agg.pasivoN} factura(s) forzadas a pasivo (corte 9-dic)</div>
+            <div style={{ fontSize: 11.5, color: "var(--verde)", fontWeight: 600, marginTop: 8 }}>Ver facturas y candidatas 2025/26 →</div>
           </>}
         </Panel>
       </div>
