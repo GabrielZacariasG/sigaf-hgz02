@@ -20,7 +20,9 @@ export const dynamic = "force-dynamic";
 
 // Roles autorizados a dar de alta usuarios (= "yo y mi jefa").
 const ROLES_QUE_ADMINISTRAN = ["jefe_presupuesto", "jefa_finanzas"];
-const ROLES_USUARIOS = ["auo", "jefe_presupuesto", "jefa_finanzas"];
+// Roles de Presupuesto/Finanzas con acceso completo (no AUO).
+const ROLES_PRESUPUESTO = ["jefe_presupuesto", "jefa_finanzas", "tecnico_info_contable"];
+const ROLES_USUARIOS = ["auo", ...ROLES_PRESUPUESTO];
 
 function clienteServicio() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -69,8 +71,8 @@ export async function POST(req) {
   const email = correo.includes("@") ? correo : (matricula ? `${matricula}@hgz02.sigaf.mx` : "");
   if (!email) return err("Indica una matrícula o un correo para el acceso.");
 
-  if (tipo === "presupuesto" && !["jefe_presupuesto", "jefa_finanzas"].includes(rol)) {
-    return err("Elige el rol de Presupuesto/Finanzas (jefe_presupuesto o jefa_finanzas).");
+  if (tipo === "presupuesto" && !ROLES_PRESUPUESTO.includes(rol)) {
+    return err("Elige un rol válido de Presupuesto/Finanzas.");
   }
 
   // 4) Crear la cuenta de acceso (Supabase Auth), ya confirmada.

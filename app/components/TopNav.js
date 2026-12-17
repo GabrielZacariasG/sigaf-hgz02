@@ -12,6 +12,7 @@ import { supabase } from "../../lib/supabaseClient";
 const CARGO = {
   jefa_finanzas: "Jefa del Departamento de Finanzas",
   jefe_presupuesto: "Jefe de la Oficina de Presupuesto",
+  tecnico_info_contable: "Técnico en Información Contable",
   auo: "Ventanilla de facturación",
 };
 

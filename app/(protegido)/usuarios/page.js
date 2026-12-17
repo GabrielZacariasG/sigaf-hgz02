@@ -159,6 +159,7 @@ export default function UsuariosPage() {
             <select style={input} value={rol} onChange={(e) => setRol(e.target.value)}>
               <option value="jefe_presupuesto">Jefe de la Oficina de Presupuesto</option>
               <option value="jefa_finanzas">Jefa del Departamento de Finanzas</option>
+              <option value="tecnico_info_contable">Técnico en Información Contable</option>
             </select>
           </div>
         )}
