@@ -59,6 +59,7 @@ export default function TopNav() {
   const router = useRouter();
   const pathname = usePathname() || "/";
   const [perfil, setPerfil] = useState("full");
+  const [rolExacto, setRolExacto] = useState(null); // rol crudo de la tabla usuarios
   const [nombre, setNombre] = useState("");
   const [cargo, setCargo] = useState("");
   const [abierto, setAbierto] = useState(null); // índice del desplegable abierto
@@ -85,6 +86,7 @@ export default function TopNav() {
         }
         const { data: u } = await supabase.from("usuarios").select("nombre, rol")
           .eq("auth_id", session?.user?.id).maybeSingle();
+        setRolExacto(u?.rol || null);
         setPerfil(u?.rol === "auo" ? "auo" : "full");
         setNombre(u?.nombre || session?.user?.email || "Usuario");
         setCargo(CARGO[u?.rol] || "");
@@ -104,6 +106,10 @@ export default function TopNav() {
   async function salir() { await supabase.auth.signOut(); router.replace("/login"); }
 
   const menu = menuPara(perfil);
+  // Solo Presupuesto/Finanzas pueden dar de alta usuarios.
+  if (perfil === "full" && ["jefe_presupuesto", "jefa_finanzas"].includes(rolExacto)) {
+    menu.push({ label: "Usuarios", href: "/usuarios", icon: "👥" });
+  }
   const activo = (m) => {
     if (m.href) return m.href === "/" ? pathname === "/" : pathname.startsWith(m.href);
     return (m.items || []).some((it) => pathname.startsWith(it.href));
