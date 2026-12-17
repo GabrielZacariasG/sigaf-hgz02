@@ -9,12 +9,13 @@ import { TIPOS_GASTO } from "../../../lib/reembolsos";
 import { claveGasto, deducirImportes, hoyLocal, mesDeFecha, money, pliegoParaFiltro } from "../../../lib/fondoFijo";
 import { Mensaje, chico, dos, et, fCorta, inp, pestana, rejilla, tarjeta, td, th, titulo } from "./comun";
 import DetalleGasto from "./DetalleGasto";
+import ReciboPliego from "../../../lib/ReciboPliego";
 
 const VACIO = { folio: "", fecha: "", matricula: "", tc: "", gj: "", calidad: "", folioChofer: "", destino: "", unidad: "", salida: "", llegada: "", salidaDestino: "", regreso: "", importe: "", casetas: "", boletos: "", motivo: "", infarto: "NO", paciente: "", tp01: "", recibido: "", pago: "" };
 const NOMBRE_TABLA = { BASE: "personal de base", OPER: "operativo y Estatuto A", PK: "grupo P/K", JG: "grupo J-G" };
 const num = (v) => Number(v) || 0;
 
-export default function Pliegos({ gastos, precarga, comisionados, reembolsos = [], recargar }) {
+export default function Pliegos({ gastos, precarga, comisionados, reembolsos = [], recargar, armarCon }) {
   const [vista, setVista] = useState("porLlegar");
   const [p, setP] = useState(VACIO);
   const [enEdicion, setEnEdicion] = useState(null);
@@ -23,6 +24,8 @@ export default function Pliegos({ gastos, precarga, comisionados, reembolsos = [
   const [busca, setBusca] = useState("");
   const [ocupado, setOcupado] = useState(false);
   const [verDetalle, setVerDetalle] = useState(null);
+  const [sel, setSel] = useState({});        // selección en la bandeja para armar reembolso
+  const [reciboDe, setReciboDe] = useState(null); // pliego cuyo recibo se está viendo
   const archivo = useRef(null);
   const pliegos = useMemo(() => gastos.filter((g) => g.tipo === "PLIEGO" && !g.anulado), [gastos]);
   const capturados = useMemo(() => pliegos.filter((g) => g.id !== enEdicion).map(pliegoParaFiltro), [pliegos, enEdicion]);
@@ -87,6 +90,20 @@ export default function Pliegos({ gastos, precarga, comisionados, reembolsos = [
     setMsg(error ? { error: true, t: error.message } : { t: `Folio ${g.folio} anulado.` });
     if (!error) await recargar();
   };
+  // Pago: guardar/quitar la fecha de pago. Con fecha = Pagado; sin fecha = Pendiente de pago.
+  const marcarPago = async (g, fecha) => {
+    setMsg(null);
+    const { error } = await supabase.from("ff_gastos").update({ fecha_pago: fecha || null, actualizado_at: new Date().toISOString() }).eq("id", g.id);
+    if (error) { setMsg({ error: true, t: error.message }); return; }
+    await recargar();
+  };
+  // Mandar los seleccionados a "Armar reembolso" ya marcados.
+  const irAReembolso = () => {
+    const ids = Object.keys(sel).filter((id) => sel[id]);
+    if (!ids.length) return;
+    setSel({});
+    if (armarCon) armarCon(ids);
+  };
   const subir = async (e) => {
     const f = e.target.files?.[0]; e.target.value = "";
     if (!f) return;
@@ -109,13 +126,14 @@ export default function Pliegos({ gastos, precarga, comisionados, reembolsos = [
     setOcupado(false);
   };
   const lista = useMemo(() => { const k = busca.trim().toUpperCase(); return (k ? pliegos.filter((g) => `${g.folio} ${g.persona} ${g.matricula} ${g.destino}`.toUpperCase().includes(k)) : pliegos).slice(0, 60); }, [pliegos, busca]);
+  const selCount = Object.values(sel).filter(Boolean).length;
   const ok = !r.avisos.length && !contraRelacion.length;
   return (
     <div>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
         <button style={pestana(vista === "porLlegar")} onClick={() => { setMsg(null); setVista("porLlegar"); }}>Por capturar ({porLlegar.length})</button>
         <button style={pestana(vista === "captura" && !item && !enEdicion)} onClick={nueva}>+ Nueva captura</button>
-        <button style={pestana(vista === "lista")} onClick={() => { setMsg(null); setVista("lista"); }}>Capturados ({pliegos.length})</button>
+        <button style={pestana(vista === "lista")} onClick={() => { setMsg(null); setVista("lista"); }}>Bandeja de pago ({pliegos.length})</button>
         <button className="boton secundario" style={{ marginLeft: "auto" }} disabled={ocupado} onClick={() => archivo.current?.click()}>Subir relación de Servicios Generales</button>
         <input ref={archivo} type="file" accept=".xlsx,.xls" style={{ display: "none" }} onChange={subir} />
       </div>
@@ -143,10 +161,45 @@ export default function Pliegos({ gastos, precarga, comisionados, reembolsos = [
       )}
       {vista === "lista" && (
         <div style={{ ...tarjeta, overflowX: "auto" }}>
-          <input style={{ ...inp, maxWidth: 340, marginBottom: 8 }} placeholder="Buscar folio, persona o destino" value={busca} onChange={(e) => setBusca(e.target.value)} />
+          <div style={{ fontSize: 12.5, color: "var(--texto-suave)", marginBottom: 8 }}>Pliegos capturados. Cuando le pagues al operador, dale <strong>Marcar pagado</strong> y podrás <strong>descargar su recibo</strong>. Palomea los que quieras y arma su reembolso.</div>
+          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 8 }}>
+            <input style={{ ...inp, maxWidth: 300 }} placeholder="Buscar folio, persona o destino" value={busca} onChange={(e) => setBusca(e.target.value)} />
+            <button className="boton secundario" style={{ padding: "6px 10px", fontSize: 13 }} onClick={() => setSel(Object.fromEntries(lista.filter((g) => !g.reembolso_id).map((g) => [g.id, true])))}>Palomear todos</button>
+            {selCount > 0 && <button className="boton secundario" style={{ padding: "6px 10px", fontSize: 13 }} onClick={() => setSel({})}>Limpiar</button>}
+            <button className="boton" style={{ marginLeft: "auto", opacity: selCount ? 1 : 0.5 }} disabled={!selCount} onClick={irAReembolso}>Armar reembolso con estos ({selCount})</button>
+          </div>
           <table style={{ width: "100%", borderCollapse: "collapse" }}>
-            <thead><tr>{["Folio", "Viaje", "Comisionado", "Destino", "Total", "Reembolso", ""].map((t) => <th key={t} style={th}>{t}</th>)}</tr></thead>
-            <tbody>{lista.map((g) => <tr key={g.id}><td style={{ ...td, fontWeight: 600 }}><button onClick={() => setVerDetalle(g)} style={{ background: "none", border: "none", padding: 0, color: "var(--verde-oscuro)", fontWeight: 600, cursor: "pointer", textDecoration: "underline", fontSize: 13 }}>{g.folio}</button></td><td style={td}>{fCorta(g.fecha)}</td><td style={td}>{g.persona}</td><td style={td}>{g.destino}</td><td style={{ ...td, textAlign: "right", whiteSpace: "nowrap" }}>{money(g.total)}</td><td style={td}>{g.reembolso_id ? "Sí" : "Pendiente"}</td><td style={{ ...td, whiteSpace: "nowrap" }}><button className="boton secundario" style={chico} onClick={() => setVerDetalle(g)}>Ver</button>{!g.reembolso_id && <> <button className="boton secundario" style={chico} onClick={() => editar(g)}>Editar</button> <button className="boton secundario" style={chico} onClick={() => anular(g)}>Anular</button></>}</td></tr>)}</tbody>
+            <thead><tr>{["", "Folio", "Viaje", "Comisionado", "Destino", "Total", "Pago", "En reembolso", ""].map((t) => <th key={t} style={th}>{t}</th>)}</tr></thead>
+            <tbody>{lista.map((g) => (
+              <tr key={g.id}>
+                <td style={td}><input type="checkbox" aria-label={`Elegir ${g.folio}`} disabled={!!g.reembolso_id} checked={!!sel[g.id]} onChange={() => { setMsg(null); setSel((s) => ({ ...s, [g.id]: !s[g.id] })); }} /></td>
+                <td style={{ ...td, fontWeight: 600 }}><button onClick={() => setVerDetalle(g)} style={{ background: "none", border: "none", padding: 0, color: "var(--verde-oscuro)", fontWeight: 600, cursor: "pointer", textDecoration: "underline", fontSize: 13 }}>{g.folio}</button></td>
+                <td style={td}>{fCorta(g.fecha)}</td>
+                <td style={td}>{g.persona}</td>
+                <td style={td}>{g.destino}</td>
+                <td style={{ ...td, textAlign: "right", whiteSpace: "nowrap" }}>{money(g.total)}</td>
+                <td style={{ ...td, whiteSpace: "nowrap" }}>
+                  {g.fecha_pago ? (
+                    <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                      <span style={{ fontSize: 11, fontWeight: 700, color: "#15803d", background: "#dcfce7", padding: "2px 7px", borderRadius: 999 }}>Pagado</span>
+                      <input type="date" value={g.fecha_pago} onChange={(e) => marcarPago(g, e.target.value)} style={{ ...inp, padding: "3px 6px", fontSize: 12, width: 130 }} title="Fecha de pago (editable)" />
+                      <button className="boton secundario" style={{ ...chico, color: "var(--rojo)" }} onClick={() => marcarPago(g, null)} title="Quitar pago">×</button>
+                    </div>
+                  ) : (
+                    <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                      <span style={{ fontSize: 11, fontWeight: 700, color: "#92400e", background: "#fef3c7", padding: "2px 7px", borderRadius: 999 }}>Pendiente de pago</span>
+                      <button className="boton secundario" style={chico} onClick={() => marcarPago(g, hoyLocal())}>Marcar pagado</button>
+                    </div>
+                  )}
+                </td>
+                <td style={td}>{g.reembolso_id ? "Sí" : "—"}</td>
+                <td style={{ ...td, whiteSpace: "nowrap" }}>
+                  {g.fecha_pago && <button className="boton secundario" style={chico} onClick={() => setReciboDe(g)}>Recibo</button>}{" "}
+                  <button className="boton secundario" style={chico} onClick={() => setVerDetalle(g)}>Ver</button>
+                  {!g.reembolso_id && <> <button className="boton secundario" style={chico} onClick={() => editar(g)}>Editar</button> <button className="boton secundario" style={chico} onClick={() => anular(g)}>Anular</button></>}
+                </td>
+              </tr>
+            ))}</tbody>
           </table>
           {pliegos.length > lista.length && <div style={{ fontSize: 12, color: "var(--texto-suave)", marginTop: 6 }}>Se muestran {lista.length}; usa la búsqueda para ver los demás.</div>}
         </div>
@@ -215,6 +268,19 @@ export default function Pliegos({ gastos, precarga, comisionados, reembolsos = [
         </div>
       )}
       {verDetalle && <DetalleGasto gasto={verDetalle} reembolso={reembolsos.find((r) => r.id === verDetalle.reembolso_id)} onClose={() => setVerDetalle(null)} onEditar={() => { const g = verDetalle; setVerDetalle(null); setVista("lista"); editar(g); }} />}
+      {reciboDe && (
+        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.35)", zIndex: 1000, overflow: "auto", padding: "16px 0" }} onClick={(e) => { if (e.target === e.currentTarget) setReciboDe(null); }}>
+          <div className="recibo-modal" style={{ maxWidth: "23cm", margin: "0 auto" }}>
+            <div className="no-print" style={{ display: "flex", gap: 8, flexWrap: "wrap", margin: "0 auto 10px", maxWidth: "21.6cm", padding: "0 0.2cm" }}>
+              <button className="boton secundario" onClick={() => setReciboDe(null)}>← Cerrar</button>
+              <button className="boton" onClick={() => window.print()}>Imprimir / Guardar PDF</button>
+              <span style={{ fontSize: 12.5, color: "#fff", alignSelf: "center" }}>Recibo de {reciboDe.folio} · {reciboDe.persona}</span>
+            </div>
+            <ReciboPliego pliego={reciboDe} />
+          </div>
+          <style>{`@media print { body * { visibility: hidden !important; } .recibo-hoja, .recibo-hoja * { visibility: visible !important; } .recibo-hoja { position: absolute; left: 0; top: 0; width: 100%; } .no-print { display: none !important; } }`}</style>
+        </div>
+      )}
     </div>
   );
 }

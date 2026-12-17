@@ -15,6 +15,8 @@ export default function FondoFijo() {
   const [vista, setVista] = useState("pliegos");
   const [d, setD] = useState(null);
   const [error, setError] = useState("");
+  const [preseleccion, setPreseleccion] = useState(null); // ids de gastos a precargar en "Armar reembolso"
+  const armarCon = useCallback((ids) => { setPreseleccion(ids); setVista("reembolso"); }, []);
   const recargar = useCallback(async () => {
     try {
       const [gastos, precarga, comisionados, reembolsos] = await Promise.all([
@@ -43,9 +45,9 @@ export default function FondoFijo() {
       <div className="no-print" style={{ display: "flex", gap: 8, flexWrap: "wrap", margin: "12px 0" }}>
         {TABS.map(([k, t]) => <button key={k} style={pestana(vista === k)} onClick={() => setVista(k)}>{t}</button>)}
       </div>
-      {vista === "pliegos" && <Pliegos {...comun} />}
+      {vista === "pliegos" && <Pliegos {...comun} armarCon={armarCon} />}
       {vista === "otros" && <OtrosGastos {...comun} />}
-      {vista === "reembolso" && <Reembolsos {...comun} />}
+      {vista === "reembolso" && <Reembolsos {...comun} preseleccion={preseleccion} onPreseleccionAplicada={() => setPreseleccion(null)} />}
       {vista === "enviados" && <Enviados {...comun} />}
       {vista === "resumen" && <Resumen {...comun} />}
       {vista === "carga" && <Carga {...comun} />}

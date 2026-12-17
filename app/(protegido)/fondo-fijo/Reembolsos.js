@@ -11,7 +11,7 @@ import DetalleGasto from "./DetalleGasto";
 const detalle = (g) => (g.tipo === "PLIEGO" ? `${g.persona} · ${g.destino}` : g.tipo === "OTRA" ? g.proveedor : g.tipo === "PASAJE" ? `${g.persona || ""} · ${g.dias || 0} días` : g.paciente);
 export const folioOficio = (numero, anio) => `SIGAF-RG-${String(numero).padStart(4, "0")}/${anio}`;
 
-export default function Reembolsos({ gastos, reembolsos, recargar }) {
+export default function Reembolsos({ gastos, reembolsos, recargar, preseleccion, onPreseleccionAplicada }) {
   const hoy = hoyLocal(), anio = hoy.slice(0, 4);
   const vivos = reembolsos.filter((r) => r.estatus !== "cancelado");
   const usados = vivos.filter((r) => r.serie === "CD" && r.numero != null).map((r) => `${r.numero}/${r.anio}`);
@@ -28,6 +28,14 @@ export default function Reembolsos({ gastos, reembolsos, recargar }) {
   const [filtro, setFiltro] = useState("V");
   const [verDetalle, setVerDetalle] = useState(null);
   useEffect(() => { setNumero(String(sigue)); setAcumulado(String(Math.round(acumuladoBase * 100) / 100)); }, [sigue, acumuladoBase]);
+  // Preselección que llega desde la bandeja de pliegos ("Armar reembolso con estos").
+  useEffect(() => {
+    if (preseleccion && preseleccion.length) {
+      setFiltro("V");
+      setSel(Object.fromEntries(preseleccion.map((id) => [id, true])));
+      onPreseleccionAplicada && onPreseleccionAplicada();
+    }
+  }, [preseleccion, onPreseleccionAplicada]);
   const pendientes = useMemo(() => gastos.filter((g) => !g.reembolso_id && !g.anulado).sort((a, b) => String(a.fecha).localeCompare(String(b.fecha))), [gastos]);
   const visibles = pendientes.filter((g) => TIPOS_GASTO[g.tipo].prefijo === filtro);
   const elegidos = pendientes.filter((g) => sel[g.id]);
@@ -56,9 +64,9 @@ export default function Reembolsos({ gastos, reembolsos, recargar }) {
           <button className="boton secundario" style={{ padding: "5px 10px", fontSize: 13 }} onClick={() => setSel(Object.fromEntries(visibles.map((g) => [g.id, true])))}>Todos</button>
         </div>
         <table style={{ width: "100%", borderCollapse: "collapse" }}>
-          <thead><tr>{["", "Tipo", "Folio", "Fecha", "Detalle", "Importe"].map((t) => <th key={t} style={th}>{t}</th>)}</tr></thead>
-          <tbody>{visibles.map((g) => <tr key={g.id}><td style={td}><input type="checkbox" aria-label={`Elegir ${g.folio}`} checked={!!sel[g.id]} onChange={() => { setMsg(null); setSel((s) => ({ ...s, [g.id]: !s[g.id] })); }} /></td><td style={td}>{TIPOS_GASTO[g.tipo].nombre}</td><td style={{ ...td, fontWeight: 600 }}><button onClick={() => setVerDetalle(g)} style={{ background: "none", border: "none", padding: 0, color: "var(--verde-oscuro)", fontWeight: 600, cursor: "pointer", textDecoration: "underline", fontSize: 13 }}>{g.folio}</button></td><td style={td}>{fCorta(g.fecha)}</td><td style={td}>{detalle(g)}</td><td style={{ ...td, textAlign: "right", whiteSpace: "nowrap" }}>{money(g.total)}</td></tr>)}
-            {!visibles.length && <tr><td colSpan={6} style={td}>No hay comprobantes por reembolsar de este tipo.</td></tr>}</tbody>
+          <thead><tr>{["", "Tipo", "Folio", "Fecha", "Detalle", "Pago", "Importe"].map((t) => <th key={t} style={th}>{t}</th>)}</tr></thead>
+          <tbody>{visibles.map((g) => <tr key={g.id}><td style={td}><input type="checkbox" aria-label={`Elegir ${g.folio}`} checked={!!sel[g.id]} onChange={() => { setMsg(null); setSel((s) => ({ ...s, [g.id]: !s[g.id] })); }} /></td><td style={td}>{TIPOS_GASTO[g.tipo].nombre}</td><td style={{ ...td, fontWeight: 600 }}><button onClick={() => setVerDetalle(g)} style={{ background: "none", border: "none", padding: 0, color: "var(--verde-oscuro)", fontWeight: 600, cursor: "pointer", textDecoration: "underline", fontSize: 13 }}>{g.folio}</button></td><td style={td}>{fCorta(g.fecha)}</td><td style={td}>{detalle(g)}</td><td style={td}>{g.fecha_pago ? <span style={{ fontSize: 11, fontWeight: 700, color: "#15803d", background: "#dcfce7", padding: "2px 7px", borderRadius: 999 }}>Pagado</span> : <span style={{ fontSize: 11, fontWeight: 700, color: "#92400e", background: "#fef3c7", padding: "2px 7px", borderRadius: 999, whiteSpace: "nowrap" }}>Pendiente</span>}</td><td style={{ ...td, textAlign: "right", whiteSpace: "nowrap" }}>{money(g.total)}</td></tr>)}
+            {!visibles.length && <tr><td colSpan={7} style={td}>No hay comprobantes por reembolsar de este tipo.</td></tr>}</tbody>
         </table>
       </div>
       <div style={tarjeta}>
