@@ -1,6 +1,6 @@
 "use client";
 // Reembolsos enviados a OOAD: su CR, su estado de pago y lo que no cuadra con los comprobantes cargados.
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "../../../lib/supabaseClient";
 import { armarReembolso, TIPOS_GASTO } from "../../../lib/reembolsos";
 import { gastoParaReembolso, leerTodo, ligarComprobantes, money } from "../../../lib/fondoFijo";
@@ -23,6 +23,28 @@ export default function Enviados({ gastos, reembolsos, recargar }) {
   const compsDe = (r) => gastos.filter((g) => g.reembolso_id === r.id && !g.anulado);
   useEffect(() => { leerTodo(() => supabase.from("comprobantes_ooad").select("cbte, factura_txt, importe, estado_entrada, estado_pago, fecha_prog_pago, fecha_emision").ilike("no_proveedor", "%49051").order("cbte").order("linea")).then(setComps).catch((e) => setMsg({ error: true, t: e.message })); }, []);
   const ligas = useMemo(() => ligarComprobantes(reembolsos, comps), [reembolsos, comps]);
+  // Auto-ligado: al cargar los reportes, guarda solo el CR de los reembolsos que cuadran
+  // limpio (detectado por número de solicitud y sin diferencias). Los que traen algún aviso
+  // (p. ej. importe distinto) NO se guardan solos: se dejan con su botón para revisar.
+  const ligando = useRef(false);
+  useEffect(() => {
+    if (ligando.current || !comps.length) return;
+    const porLigar = reembolsos.filter((r) => {
+      if (r.cr || r.estatus === "cancelado") return false;
+      const c = ligas.get(r.id);
+      return c && c.nuevo && !(c.avisos && c.avisos.length);
+    });
+    if (!porLigar.length) return;
+    ligando.current = true;
+    (async () => {
+      try {
+        await Promise.all(porLigar.map((r) => supabase.from("ff_reembolsos").update({ cr: ligas.get(r.id).cbte }).eq("id", r.id)));
+        await recargar();
+        setMsg({ t: `Se ligaron automáticamente ${porLigar.length} reembolso(s) a su CR al cargar los reportes.` });
+      } catch (e) { setMsg({ error: true, t: e.message }); }
+      finally { ligando.current = false; }
+    })();
+  }, [ligas, comps, reembolsos, recargar]);
   const lista = useMemo(() => {
     const k = busca.trim().toUpperCase();
     return [...reembolsos].reverse().filter((r) => (cancelados || r.estatus !== "cancelado") && (!k || `${r.solicitud} ${r.cr || ""}`.toUpperCase().includes(k)));
@@ -48,7 +70,7 @@ export default function Enviados({ gastos, reembolsos, recargar }) {
       <div style={{ display: "flex", gap: 12, alignItems: "center", marginBottom: 8, flexWrap: "wrap" }}>
         <input style={{ ...inp, maxWidth: 260 }} placeholder="Buscar solicitud o CR" value={busca} onChange={(e) => setBusca(e.target.value)} />
         <label style={{ fontSize: 13 }}><input type="checkbox" checked={cancelados} onChange={(e) => setCancelados(e.target.checked)} /> Ver cancelados</label>
-        <span style={{ fontSize: 12, color: "var(--texto-suave)" }}>El estado sale de los comprobantes cargados en "Cargar reportes"; hoy hay {new Set(comps.map((c) => c.cbte)).size}.</span>
+        <span style={{ fontSize: 12, color: "var(--texto-suave)" }}>El CR y el pago salen de los reportes cargados en "Cargar reportes" (hoy hay {new Set(comps.map((c) => c.cbte)).size}). Los que cuadran se ligan solos; los que no cuadran quedan con botón <strong>Guardar CR</strong> para revisar.</span>
       </div>
       <Mensaje msg={msg} />
       <table style={{ width: "100%", borderCollapse: "collapse" }}>
