@@ -14,6 +14,11 @@ import ReciboPliego from "../../../lib/ReciboPliego";
 const VACIO = { folio: "", fecha: "", matricula: "", tc: "", gj: "", calidad: "", folioChofer: "", destino: "", unidad: "", salida: "", llegada: "", salidaDestino: "", regreso: "", importe: "", casetas: "", boletos: "", motivo: "", infarto: "NO", paciente: "", tp01: "", recibido: "", pago: "" };
 const NOMBRE_TABLA = { BASE: "personal de base", OPER: "operativo y Estatuto A", PK: "grupo P/K", JG: "grupo J-G" };
 const num = (v) => Number(v) || 0;
+// Píldoras de estatus y botones compactos de la bandeja de pliegos.
+const pill = (bg, fg) => ({ fontSize: 11, fontWeight: 700, color: fg, background: bg, padding: "2px 9px", borderRadius: 999, whiteSpace: "nowrap" });
+const miniBtn = { padding: "4px 9px", fontSize: 12, whiteSpace: "nowrap" };
+const iconoBtn = { padding: "4px 8px", fontSize: 13, lineHeight: 1, whiteSpace: "nowrap" };
+const tdm = { ...td, verticalAlign: "middle" };
 
 export default function Pliegos({ gastos, precarga, comisionados, reembolsos = [], recargar, armarCon }) {
   const [vista, setVista] = useState("porLlegar");
@@ -168,41 +173,52 @@ export default function Pliegos({ gastos, precarga, comisionados, reembolsos = [
             {selCount > 0 && <button className="boton secundario" style={{ padding: "6px 10px", fontSize: 13 }} onClick={() => setSel({})}>Limpiar</button>}
             <button className="boton" style={{ marginLeft: "auto", opacity: selCount ? 1 : 0.5 }} disabled={!selCount} onClick={irAReembolso}>Armar reembolso con estos ({selCount})</button>
           </div>
-          <table style={{ width: "100%", borderCollapse: "collapse" }}>
-            <thead><tr>{["", "Folio", "Viaje", "Comisionado", "Destino", "Total", "Pago", "En reembolso", ""].map((t) => <th key={t} style={th}>{t}</th>)}</tr></thead>
+          <table className="ff-bandeja" style={{ width: "100%", borderCollapse: "collapse" }}>
+            <thead>
+              <tr>
+                {["", "Folio", "Viaje", "Comisionado", "Destino"].map((t) => <th key={t} style={th}>{t}</th>)}
+                <th style={{ ...th, textAlign: "right" }}>Total</th>
+                <th style={th}>Pago</th>
+                <th style={{ ...th, textAlign: "center" }}>En reembolso</th>
+                <th style={{ ...th, textAlign: "right" }}>Acciones</th>
+              </tr>
+            </thead>
             <tbody>{lista.map((g) => (
               <tr key={g.id}>
-                <td style={td}><input type="checkbox" aria-label={`Elegir ${g.folio}`} disabled={!!g.reembolso_id} checked={!!sel[g.id]} onChange={() => { setMsg(null); setSel((s) => ({ ...s, [g.id]: !s[g.id] })); }} /></td>
-                <td style={{ ...td, fontWeight: 600 }}><button onClick={() => setVerDetalle(g)} style={{ background: "none", border: "none", padding: 0, color: "var(--verde-oscuro)", fontWeight: 600, cursor: "pointer", textDecoration: "underline", fontSize: 13 }}>{g.folio}</button></td>
-                <td style={td}>{fCorta(g.fecha)}</td>
-                <td style={td}>{g.persona}</td>
-                <td style={td}>{g.destino}</td>
-                <td style={{ ...td, textAlign: "right", whiteSpace: "nowrap" }}>{money(g.total)}</td>
-                <td style={{ ...td, whiteSpace: "nowrap" }}>
+                <td style={tdm}><input type="checkbox" aria-label={`Elegir ${g.folio}`} disabled={!!g.reembolso_id} checked={!!sel[g.id]} onChange={() => { setMsg(null); setSel((s) => ({ ...s, [g.id]: !s[g.id] })); }} /></td>
+                <td style={{ ...tdm, fontWeight: 600, whiteSpace: "nowrap" }}><button onClick={() => setVerDetalle(g)} style={{ background: "none", border: "none", padding: 0, color: "var(--verde-oscuro)", fontWeight: 600, cursor: "pointer", textDecoration: "underline", fontSize: 13 }}>{g.folio}</button></td>
+                <td style={{ ...tdm, whiteSpace: "nowrap" }}>{fCorta(g.fecha)}</td>
+                <td style={tdm}>{g.persona}</td>
+                <td style={tdm}>{g.destino}</td>
+                <td style={{ ...tdm, textAlign: "right", whiteSpace: "nowrap", fontWeight: 600 }}>{money(g.total)}</td>
+                <td style={{ ...tdm, whiteSpace: "nowrap" }}>
                   {g.fecha_pago ? (
                     <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                      <span style={{ fontSize: 11, fontWeight: 700, color: "#15803d", background: "#dcfce7", padding: "2px 7px", borderRadius: 999 }}>Pagado</span>
-                      <input type="date" value={g.fecha_pago} onChange={(e) => marcarPago(g, e.target.value)} style={{ ...inp, padding: "3px 6px", fontSize: 12, width: 130 }} title="Fecha de pago (editable)" />
-                      <button className="boton secundario" style={{ ...chico, color: "var(--rojo)" }} onClick={() => marcarPago(g, null)} title="Quitar pago">×</button>
+                      <span style={pill("#dcfce7", "#15803d")}>Pagado</span>
+                      <input type="date" value={g.fecha_pago} onChange={(e) => marcarPago(g, e.target.value)} style={{ ...inp, padding: "3px 6px", fontSize: 12, width: 124 }} title="Fecha de pago (editable)" />
+                      <button className="boton secundario" style={{ ...iconoBtn, color: "var(--rojo)" }} onClick={() => marcarPago(g, null)} title="Quitar pago">✕</button>
                     </div>
                   ) : (
                     <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                      <span style={{ fontSize: 11, fontWeight: 700, color: "#92400e", background: "#fef3c7", padding: "2px 7px", borderRadius: 999 }}>Pendiente de pago</span>
-                      <button className="boton secundario" style={chico} onClick={() => marcarPago(g, hoyLocal())}>Marcar pagado</button>
+                      <span style={pill("#fef3c7", "#92400e")}>Pendiente</span>
+                      <button className="boton secundario" style={miniBtn} onClick={() => marcarPago(g, hoyLocal())}>Marcar pagado</button>
                     </div>
                   )}
                 </td>
-                <td style={td}>{g.reembolso_id ? "Sí" : "—"}</td>
-                <td style={td}>
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: 4, justifyContent: "flex-end" }}>
-                    {g.fecha_pago && <button className="boton secundario" style={chico} onClick={() => setReciboDe(g)}>Recibo</button>}
-                    <button className="boton secundario" style={chico} onClick={() => setVerDetalle(g)}>Ver</button>
-                    {!g.reembolso_id && <><button className="boton secundario" style={chico} onClick={() => editar(g)}>Editar</button><button className="boton secundario" style={chico} onClick={() => anular(g)}>Anular</button></>}
+                <td style={{ ...tdm, textAlign: "center" }}>
+                  {g.reembolso_id ? <span style={pill("color-mix(in srgb, var(--verde) 16%, transparent)", "var(--verde-oscuro)")}>Sí</span> : <span style={{ color: "var(--texto-suave)" }}>—</span>}
+                </td>
+                <td style={{ ...tdm, whiteSpace: "nowrap" }}>
+                  <div style={{ display: "flex", gap: 4, justifyContent: "flex-end" }}>
+                    {g.fecha_pago && <button className="boton secundario" style={miniBtn} onClick={() => setReciboDe(g)}>🧾 Recibo</button>}
+                    <button className="boton secundario" style={miniBtn} onClick={() => setVerDetalle(g)}>Ver</button>
+                    {!g.reembolso_id && <><button className="boton secundario" style={iconoBtn} onClick={() => editar(g)} title="Editar">✎</button><button className="boton secundario" style={{ ...iconoBtn, color: "var(--rojo)" }} onClick={() => anular(g)} title="Anular">🗑</button></>}
                   </div>
                 </td>
               </tr>
             ))}</tbody>
           </table>
+          <style>{`.ff-bandeja tbody tr:nth-child(even){background:color-mix(in srgb, var(--verde) 3%, transparent);} .ff-bandeja tbody tr:hover{background:color-mix(in srgb, var(--verde) 8%, transparent);}`}</style>
           {pliegos.length > lista.length && <div style={{ fontSize: 12, color: "var(--texto-suave)", marginTop: 6 }}>Se muestran {lista.length}; usa la búsqueda para ver los demás.</div>}
         </div>
       )}
