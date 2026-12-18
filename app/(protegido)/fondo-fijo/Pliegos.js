@@ -179,7 +179,7 @@ export default function Pliegos({ gastos, precarga, comisionados, reembolsos = [
                 {["", "Folio", "Viaje", "Comisionado", "Destino"].map((t) => <th key={t} style={th}>{t}</th>)}
                 <th style={{ ...th, textAlign: "right" }}>Total</th>
                 <th style={th}>Pago</th>
-                <th style={{ ...th, textAlign: "center" }}>En reembolso</th>
+                <th style={{ ...th, textAlign: "center" }}>Reembolso</th>
                 <th style={{ ...th, textAlign: "right" }}>Acciones</th>
               </tr>
             </thead>
@@ -193,13 +193,15 @@ export default function Pliegos({ gastos, precarga, comisionados, reembolsos = [
                 <td style={{ ...tdm, textAlign: "right", whiteSpace: "nowrap", fontWeight: 600 }}>{money(g.total)}</td>
                 <td style={{ ...tdm, whiteSpace: "nowrap" }}>
                   {g.fecha_pago ? (
-                    <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                    <div style={{ display: "flex", flexDirection: "column", gap: 4, alignItems: "flex-start" }}>
                       <span style={pill("#dcfce7", "#15803d")}>Pagado</span>
-                      <input type="date" value={g.fecha_pago} onChange={(e) => marcarPago(g, e.target.value)} style={{ ...inp, padding: "3px 6px", fontSize: 12, width: 124 }} title="Fecha de pago (editable)" />
-                      <button className="boton secundario" style={{ ...iconoBtn, color: "var(--rojo)" }} onClick={() => marcarPago(g, null)} title="Quitar pago">✕</button>
+                      <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                        <input type="date" value={g.fecha_pago} onChange={(e) => marcarPago(g, e.target.value)} style={{ ...inp, padding: "3px 6px", fontSize: 12, width: 118 }} title="Fecha de pago (editable)" />
+                        <button className="boton secundario" style={{ ...iconoBtn, color: "var(--rojo)" }} onClick={() => marcarPago(g, null)} title="Quitar pago">✕</button>
+                      </div>
                     </div>
                   ) : (
-                    <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                    <div style={{ display: "flex", flexDirection: "column", gap: 4, alignItems: "flex-start" }}>
                       <span style={pill("#fef3c7", "#92400e")}>Pendiente</span>
                       <button className="boton secundario" style={miniBtn} onClick={() => marcarPago(g, hoyLocal())}>Marcar pagado</button>
                     </div>
