@@ -15,7 +15,6 @@ import { supabase } from "../../../lib/supabaseClient";
 import { leerTodo } from "../../../lib/paginar";
 import { leerNAP1043, agruparComprobantes, cruzar } from "../../../lib/nap";
 import { formatCR } from "../../../lib/formatoCR";
-import { numeroEnComprobante } from "../../../lib/reembolsos";
 import { tipoReporte, leerPagos, cruzarPagos, leer1013, cruzar1013, avisosDe } from "../../../lib/reportes";
 import { LABEL_GENERAL, LABEL_FIRMAS, LABEL_PEDIDO } from "../../../lib/estatus";
 import { leerDispoIMKK022, guardarLoteDispo, totalesDispo } from "../../../lib/dispo";
@@ -123,16 +122,15 @@ export default function ComprobantesPage() {
         supabase.from("ff_reembolsos").select("numero, anio, prefijo, cr, estatus"),
       ]);
       // Reembolsos de fondo fijo: sus comprobantes NO son facturas de SIGAF (viven en Fondo fijo),
-      // así que no deben salir como "faltan". Se reconocen por su CR o por el número de solicitud del texto.
+      // así que no deben salir como "faltan". Se reconocen por el número de proveedor del fondo fijo
+      // (termina en 49051, igual que en "Enviados a OOAD"), aunque su reembolso todavía no esté armado
+      // en SIGAF; como respaldo también por el CR ya ligado a un reembolso.
       const reembFF = (rFF.data || []).filter((r) => r.estatus !== "cancelado");
       const digFF = (s) => String(s || "").replace(/\D/g, "").replace(/^0+/, "");
-      const esFondoFijo = (c) => {
-        if (reembFF.some((r) => r.cr && digFF(r.cr) === digFF(c.cbte))) return true;
-        const n = numeroEnComprobante(c.factura_txt);
-        if (!n) return false;
-        const pref = String(c.factura_txt).trim().toUpperCase()[0];
-        return reembFF.some((r) => r.numero === n.numero && String(r.anio) === n.anio && r.prefijo === pref);
-      };
+      const PROV_FONDO_FIJO = "49051";
+      const esFondoFijo = (c) =>
+        String(c.no_proveedor || "").replace(/\D/g, "").endsWith(PROV_FONDO_FIJO) ||
+        reembFF.some((r) => r.cr && digFF(r.cr) === digFF(c.cbte));
       // Cuentas que se llevan factura por factura (modo "facturas" de la cédula). Las demás (agua, teléfono,
       // combustibles, viáticos, nómina…) no se capturan en SIGAF y no deben salir como "faltan".
       const porFactura = new Set((rB.data || []).filter((x) => x.modo === "facturas").map((x) => x.cuenta_finat));
