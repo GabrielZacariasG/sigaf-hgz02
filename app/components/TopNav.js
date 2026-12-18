@@ -17,12 +17,14 @@ const CARGO = {
 };
 
 // Menús por rol. Un item con `items` es un desplegable.
-function menuPara(perfil) {
+function menuPara(perfil, jefatura) {
   if (perfil === "admin") return [{ label: "Panel de dirección", href: "/admin", icon: "📊" }];
-  if (perfil === "jefe") return [
-    { label: "Validación del servicio", href: "/validacion", icon: "✔️" },
-    { label: "Devengo de víveres", href: "/devengo", icon: "🥦" },
-  ];
+  if (perfil === "jefe") {
+    const items = [{ label: "Validación del servicio", href: "/validacion", icon: "✔️" }];
+    // El devengo de víveres solo lo captura Nutrición; el resto de jefes no lo ve.
+    if (/nutri/i.test(jefatura || "")) items.push({ label: "Devengo de víveres", href: "/devengo", icon: "🥦" });
+    return items;
+  }
   if (perfil === "auo") return [
     { label: "Inicio", href: "/", icon: "◧" },
     { label: "Facturas", icon: "🧾", items: [
@@ -63,6 +65,7 @@ export default function TopNav() {
   const [rolExacto, setRolExacto] = useState(null); // rol crudo de la tabla usuarios
   const [nombre, setNombre] = useState("");
   const [cargo, setCargo] = useState("");
+  const [jefatura, setJefatura] = useState(""); // jefatura del jefe de servicio (para gatear Devengo)
   const [abierto, setAbierto] = useState(null); // índice del desplegable abierto
   const ref = useRef(null);
 
@@ -82,6 +85,7 @@ export default function TopNav() {
             setPerfil("jefe");
             setNombre([js[0].cargo, js[0].nombre].filter(Boolean).join(" "));
             setCargo(js[0].jefatura ? `Jefatura de ${js[0].jefatura}` : "Jefe(a) de servicio");
+            setJefatura(js[0].jefatura || "");
             return;
           }
         }
@@ -106,7 +110,7 @@ export default function TopNav() {
 
   async function salir() { await supabase.auth.signOut(); router.replace("/login"); }
 
-  const menu = menuPara(perfil);
+  const menu = menuPara(perfil, jefatura);
   // Solo Presupuesto/Finanzas pueden dar de alta usuarios.
   if (perfil === "full" && ["jefe_presupuesto", "jefa_finanzas"].includes(rolExacto)) {
     menu.push({ label: "Usuarios", href: "/usuarios", icon: "👥" });
