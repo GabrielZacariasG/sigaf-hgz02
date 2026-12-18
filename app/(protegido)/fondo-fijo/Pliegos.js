@@ -193,10 +193,12 @@ export default function Pliegos({ gastos, precarga, comisionados, reembolsos = [
                   )}
                 </td>
                 <td style={td}>{g.reembolso_id ? "Sí" : "—"}</td>
-                <td style={{ ...td, whiteSpace: "nowrap" }}>
-                  {g.fecha_pago && <button className="boton secundario" style={chico} onClick={() => setReciboDe(g)}>Recibo</button>}{" "}
-                  <button className="boton secundario" style={chico} onClick={() => setVerDetalle(g)}>Ver</button>
-                  {!g.reembolso_id && <> <button className="boton secundario" style={chico} onClick={() => editar(g)}>Editar</button> <button className="boton secundario" style={chico} onClick={() => anular(g)}>Anular</button></>}
+                <td style={td}>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 4, justifyContent: "flex-end" }}>
+                    {g.fecha_pago && <button className="boton secundario" style={chico} onClick={() => setReciboDe(g)}>Recibo</button>}
+                    <button className="boton secundario" style={chico} onClick={() => setVerDetalle(g)}>Ver</button>
+                    {!g.reembolso_id && <><button className="boton secundario" style={chico} onClick={() => editar(g)}>Editar</button><button className="boton secundario" style={chico} onClick={() => anular(g)}>Anular</button></>}
+                  </div>
                 </td>
               </tr>
             ))}</tbody>

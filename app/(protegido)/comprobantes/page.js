@@ -15,6 +15,7 @@ import { supabase } from "../../../lib/supabaseClient";
 import { leerTodo } from "../../../lib/paginar";
 import { leerNAP1043, agruparComprobantes, cruzar } from "../../../lib/nap";
 import { formatCR } from "../../../lib/formatoCR";
+import { numeroEnComprobante } from "../../../lib/reembolsos";
 import { tipoReporte, leerPagos, cruzarPagos, leer1013, cruzar1013, avisosDe } from "../../../lib/reportes";
 import { LABEL_GENERAL, LABEL_FIRMAS, LABEL_PEDIDO } from "../../../lib/estatus";
 import { leerDispoIMKK022, guardarLoteDispo, totalesDispo } from "../../../lib/dispo";
@@ -112,14 +113,26 @@ export default function ComprobantesPage() {
         traslados = { filas, contratos: datosT.contratos, ...resumenCarga(datosT, filas) };
       }
       // 2) Datos de SIGAF
-      const [rF, rH, rU, rB] = await Promise.all([
+      const [rF, rH, rU, rB, rFF] = await Promise.all([
         leerTodo((d, h) => supabase.from("facturas")
           .select("id, folio_ingreso, folio_proveedor, importe_factura, cr_contrarecibo, estatus_general, estatus_firmas, estatus_pedido_recepcion, numero_pedido, numero_recepcion, fecha_pago, anulada, proveedores ( razon_social ), partidas ( cuenta_finat, cuenta_prei ), capitulos ( nombre )")
           .order("id").range(d, h)),
         leerTodo((d, h) => supabase.from("factura_estatus_historial").select("factura_id, circuito, estatus, fecha").order("id").range(d, h)),
         leerTodo((d, h) => supabase.from("alertas_config").select("circuito, estatus, dias_umbral").range(d, h)),
         supabase.from("cedula_bloques").select("cuenta_finat, modo"),
+        supabase.from("ff_reembolsos").select("numero, anio, prefijo, cr, estatus"),
       ]);
+      // Reembolsos de fondo fijo: sus comprobantes NO son facturas de SIGAF (viven en Fondo fijo),
+      // así que no deben salir como "faltan". Se reconocen por su CR o por el número de solicitud del texto.
+      const reembFF = (rFF.data || []).filter((r) => r.estatus !== "cancelado");
+      const digFF = (s) => String(s || "").replace(/\D/g, "").replace(/^0+/, "");
+      const esFondoFijo = (c) => {
+        if (reembFF.some((r) => r.cr && digFF(r.cr) === digFF(c.cbte))) return true;
+        const n = numeroEnComprobante(c.factura_txt);
+        if (!n) return false;
+        const pref = String(c.factura_txt).trim().toUpperCase()[0];
+        return reembFF.some((r) => r.numero === n.numero && String(r.anio) === n.anio && r.prefijo === pref);
+      };
       // Cuentas que se llevan factura por factura (modo "facturas" de la cédula). Las demás (agua, teléfono,
       // combustibles, viáticos, nómina…) no se capturan en SIGAF y no deben salir como "faltan".
       const porFactura = new Set((rB.data || []).filter((x) => x.modo === "facturas").map((x) => x.cuenta_finat));
@@ -129,7 +142,7 @@ export default function ComprobantesPage() {
       const aplicar = (items) => { for (const it of items) for (const f of it.facturas) Object.assign(sim.get(f.id) || {}, it.cambiosPorFactura[f.id] || {}); };
       const simLista = () => [...sim.values()];
 
-      const out = { archivos: leidos.map(({ nombre, tipo, error: e }) => ({ nombre, tipo, error: e })), automaticas: [], porConfirmar: [], alertas: [], faltan: [], sinFactura1013: [], lec1043: [], resumen: {}, dispo: dispoCortes, dict, folios, traslados };
+      const out = { archivos: leidos.map(({ nombre, tipo, error: e }) => ({ nombre, tipo, error: e })), automaticas: [], porConfirmar: [], alertas: [], faltan: [], fondoFijo: [], sinFactura1013: [], lec1043: [], resumen: {}, dispo: dispoCortes, dict, folios, traslados };
       for (const l of leidos.filter((x) => x.tipo === "cdsms" || x.tipo === "avance_sms")) out.resumen[l.nombre] = `${l.n} renglones de folios de subrogados`;
       for (const l of leidos.filter((x) => x.tipo === "scace")) out.resumen[l.nombre] = `${l.n} folios TP · viajes del ${fechaTxt(l.desde)} al ${fechaTxt(l.hasta)}`;
       for (const d of dispoCortes) out.resumen[d.archivo] = `corte del ${fechaTxt(d.fecha)} · ${d.cuentas.length} cuentas del HGZ 2`;
@@ -143,8 +156,10 @@ export default function ComprobantesPage() {
         const auto = cr.automaticas.map(deCruce), conf = cr.porConfirmar.map(deCruce);
         out.automaticas.push(...auto); out.porConfirmar.push(...conf);
         out.alertas.push(...cr.alertas.map((a) => ({ ...a, fuente: "1043", ref: a.c.cbte })));
-        out.faltan.push(...cr.faltanEnSigaf.filter((x) => !String(x.c.lineas[0]?.tipo || "").startsWith("JRNL")
-          && (!porFactura.size || x.c.cuentasHGZ2.some((cta) => porFactura.has(cta)))));
+        const faltanReales = cr.faltanEnSigaf.filter((x) => !String(x.c.lineas[0]?.tipo || "").startsWith("JRNL")
+          && (!porFactura.size || x.c.cuentasHGZ2.some((cta) => porFactura.has(cta))));
+        out.fondoFijo.push(...faltanReales.filter((x) => esFondoFijo(x.c)));
+        out.faltan.push(...faltanReales.filter((x) => !esFondoFijo(x.c)));
         aplicar(auto);
         out.resumen[l.nombre] = `${cr.resumen.comprobantes} comprobantes (${cr.resumen.hgz2} del HGZ 2) · emitidos ${fechaTxt(lec.desde)}–${fechaTxt(lec.hasta)}`;
       }
@@ -454,6 +469,11 @@ export default function ComprobantesPage() {
             {tab === "faltan" && (
               <div style={{ ...card, overflowX: "auto" }}>
                 <p style={{ fontSize: 12, color: "var(--texto-suave)", margin: "0 0 6px" }}>El sistema ya los tiene y SIGAF no tiene la factura (o el folio está capturado distinto). Solo cuentas que se llevan factura por factura en la cédula.</p>
+                {res.fondoFijo.length > 0 && (
+                  <p style={{ fontSize: 12.5, margin: "0 0 10px", padding: "8px 10px", borderRadius: 8, background: "color-mix(in srgb, var(--verde) 10%, transparent)", border: "1px solid var(--borde)" }}>
+                    ✓ <strong>{res.fondoFijo.length}</strong> comprobante(s) son de <strong>fondo fijo</strong> (reembolsos de Servicios Generales): no faltan en SIGAF, se ligan solos a su reembolso en <Link href="/fondo-fijo" style={{ color: "var(--verde)" }}>Fondo fijo → Enviados a OOAD</Link>. Por eso ya no aparecen abajo.
+                  </p>
+                )}
                 <table style={{ width: "100%", borderCollapse: "collapse" }}>
                   <thead><tr><th style={th}>Referencia</th><th style={th}>Proveedor</th><th style={th}>Factura(s) / contrato</th><th style={th}>Cuenta</th><th style={th}>Importe HGZ 2</th></tr></thead>
                   <tbody>
