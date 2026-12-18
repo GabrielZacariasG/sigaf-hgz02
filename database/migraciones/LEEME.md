@@ -103,3 +103,5 @@ La app nueva necesita la `002` para los folios de validación; si se publica ant
 - **055** 8 facturas de Integrales sin CR ni pedido-recepción regresan de OOAD a En revisión; 7 quedan en espera de P&R y HD9672 pendiente de solicitar. Corrida 2/11.
 - **054** contrato_apoyos: apoyos que el HGZ 2 da a otras unidades (devengo → gasto); se descuentan del saldo del dictamen hasta que un IMKK036 posterior al gasto ya los trae. Corrida 2/11.
 - **053** subrogados_folios: folios de subrogados (CD_SMS y Avance SMS) por folio+estudio; devengo = sin factura y no cancelado; se ligan a la factura al capturarla o en su detalle. Lectura/escritura solo personal SIGAF (datos de pacientes). Corrida 30/10 (tabla vacía).
+- **092** CR 00480441 a las facturas 33003017 y 33003018 de Servicios de Ingeniería en Medicina (S6M0049, $14,791.39). Solo pone el CR. Corrida 14/12/2026 por Gabriel: 2 filas; "Por aclarar" quedó en 0.
+- **093** CR nuevo de PH25459 (00480916 → 00481221) y 12154 (00481517 → 00480612), porque el sistema eliminó el que tenían. Solo cambia el CR. Corrida 14/12/2026 por Gabriel: 2 filas.
