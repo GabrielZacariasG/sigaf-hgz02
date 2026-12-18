@@ -13,9 +13,13 @@ import { useRouter } from "next/navigation";
 import { supabase } from "../../../lib/supabaseClient";
 import { leerTodo } from "../../../lib/paginar";
 import { formatCR } from "../../../lib/formatoCR";
+import { EJERCICIO_ACTUAL, EJERCICIO_PASIVO } from "../../../lib/ejercicio";
 
 const money = (n) => (Number(n) || 0).toLocaleString("es-MX", { style: "currency", currency: "MXN" });
 const money0 = (n) => (Number(n) || 0).toLocaleString("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 });
+// Años candidatos a pasivo del siguiente ejercicio: el año en curso y el anterior.
+const ANIOS_CAND = [EJERCICIO_ACTUAL - 1, EJERCICIO_ACTUAL];
+const ANIOS_TXT = ANIOS_CAND.join(" / ");
 
 // Etapa del proceso (misma lógica que /admin, Seguimiento y el Tablero).
 function etapaDe(f) {
@@ -103,7 +107,7 @@ export default function PasivoPage() {
       .sort((a, b) => (Number(b.importe_factura) || 0) - (Number(a.importe_factura) || 0));
     // Candidatas: vivas (no pagadas ni devueltas), de 2025/2026, sin CR, no marcadas ya como pasivo.
     const vivas = (f) => !["pagada", "devuelta"].includes(etapaDe(f));
-    const cand = facturas.filter((f) => !f.es_pasivo && vivas(f) && sinCR(f) && [2025, 2026].includes(Number(f.anio_asignado)))
+    const cand = facturas.filter((f) => !f.es_pasivo && vivas(f) && sinCR(f) && ANIOS_CAND.includes(Number(f.anio_asignado)))
       .sort((a, b) => (Number(b.importe_factura) || 0) - (Number(a.importe_factura) || 0));
     const sum = (arr) => arr.reduce((s, f) => s + (Number(f.importe_factura) || 0), 0);
     const porAnio = {};
@@ -137,28 +141,28 @@ export default function PasivoPage() {
     <div style={{ maxWidth: 1060, margin: "0 auto", padding: "4px 2px 40px" }}>
       <div style={{ fontSize: 13, marginBottom: 6 }}>
         <Link href="/" style={{ color: "var(--verde)", textDecoration: "none" }}>← Inicio</Link>
-        <span style={{ color: "var(--texto-suave)" }}> › Presupuesto › Pasivo 2027</span>
+        <span style={{ color: "var(--texto-suave)" }}> › Presupuesto › Pasivo {EJERCICIO_PASIVO}</span>
       </div>
       <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 4 }}>
         <button onClick={() => router.back()} style={{ border: "1px solid var(--borde)", background: "var(--blanco)", borderRadius: 8, padding: "6px 12px", cursor: "pointer", fontSize: 13 }}>← Regresar</button>
-        <h1 style={{ fontSize: 21, margin: 0 }}>Pasivo 2027</h1>
+        <h1 style={{ fontSize: 21, margin: 0 }}>Pasivo {EJERCICIO_PASIVO}</h1>
       </div>
       <p style={{ fontSize: 13, color: "var(--texto-suave)", margin: "6px 0 14px" }}>
-        Las facturas que el corte del cierre empujó al ejercicio 2027, y las de 2025/2026 que siguen sin contra-recibo y habría que contemplar para el próximo año.
+        Las facturas que el corte del cierre empujó al ejercicio {EJERCICIO_PASIVO}, y las de {ANIOS_TXT} que siguen sin contra-recibo y habría que contemplar para el próximo año.
       </p>
 
       {!d ? <p style={{ fontSize: 13, color: "var(--texto-suave)" }}>Cargando facturas…</p> : (
         <>
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 14 }}>
-            {tab("forzadas", "Forzadas a pasivo 2027 (corte 9-dic)", d.forzadas.length, d.forzadasM, "#ba7517")}
-            {tab("sincr", "Sin contra-recibo 2025 / 2026 — a contemplar", d.cand.length, d.candM, "#2563eb")}
+            {tab("forzadas", `Forzadas a pasivo ${EJERCICIO_PASIVO} (corte 9-dic)`, d.forzadas.length, d.forzadasM, "#ba7517")}
+            {tab("sincr", `Sin contra-recibo ${ANIOS_TXT} — a contemplar`, d.cand.length, d.candM, "#2563eb")}
           </div>
 
           {vista === "forzadas" && (
             <div style={card}>
-              <div style={{ fontSize: 13.5, fontWeight: 700, marginBottom: 2 }}>Forzadas a pasivo 2027</div>
+              <div style={{ fontSize: 13.5, fontWeight: 700, marginBottom: 2 }}>Forzadas a pasivo {EJERCICIO_PASIVO}</div>
               <p style={{ fontSize: 12.5, color: "var(--texto-suave)", margin: "0 0 10px" }}>
-                Capturadas a partir del corte del 9-dic-2026: no cuentan al presupuesto del año en curso y conservan el periodo real del servicio.
+                Capturadas a partir del corte del 9-dic-{EJERCICIO_ACTUAL}: no cuentan al presupuesto del año en curso y conservan el periodo real del servicio.
               </p>
               <Tabla rows={d.forzadas} mostrarAnio={false} />
             </div>
@@ -167,13 +171,13 @@ export default function PasivoPage() {
           {vista === "sincr" && (
             <div style={card}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", flexWrap: "wrap", gap: 8, marginBottom: 2 }}>
-                <div style={{ fontSize: 13.5, fontWeight: 700 }}>Sin contra-recibo (2025 / 2026)</div>
+                <div style={{ fontSize: 13.5, fontWeight: 700 }}>Sin contra-recibo ({ANIOS_TXT})</div>
                 <div style={{ fontSize: 12.5, color: "var(--texto-suave)" }}>
-                  {[2025, 2026].filter((y) => d.porAnio[y]).map((y) => `${y}: ${d.porAnio[y].n} · ${money0(d.porAnio[y].m)}`).join("   ·   ")}
+                  {ANIOS_CAND.filter((y) => d.porAnio[y]).map((y) => `${y}: ${d.porAnio[y].n} · ${money0(d.porAnio[y].m)}`).join("   ·   ")}
                 </div>
               </div>
               <p style={{ fontSize: 12.5, color: "var(--texto-suave)", margin: "0 0 10px" }}>
-                Facturas vivas (en trámite, sin pagar y sin CR). Si no se pagan antes del cierre, se vuelven pasivo del siguiente ejercicio. No incluye devueltas, pagadas ni las ya forzadas a 2027.
+                Facturas vivas (en trámite, sin pagar y sin CR). Si no se pagan antes del cierre, se vuelven pasivo del siguiente ejercicio. No incluye devueltas, pagadas ni las ya forzadas a {EJERCICIO_PASIVO}.
               </p>
 
               {d.porCuenta.length > 0 && (

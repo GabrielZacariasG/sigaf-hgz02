@@ -11,22 +11,19 @@ import SelectorFolios from "../../../../lib/SelectorFolios";
 import SelectorFoliosTraslado from "../../../../lib/SelectorFoliosTraslado";
 import { foliosDelContrato, ligarFolios, estatusFolio } from "../../../../lib/subrogadosCarga";
 import { foliosTrasladoDelContrato, ligarFoliosTraslado, estatusFolioTraslado } from "../../../../lib/trasladosCarga";
+import { UMA_DIARIA, CORTE_PASIVO, EJERCICIO_PASIVO } from "../../../../lib/ejercicio";
 
 const DRAFT_KEY = "sigaf_borrador_factura"; // borrador local para no perder la captura
 
 const TOLERANCIA = 1.0; // $1.00 MXN
 // Candado Compra Emergente: la compra debe ser INFERIOR a 300 UMA, ANTES de IVA.
-// UMA diaria 2026 = $117.31 (INEGI, vigente 01-feb-2026). Actualiza UMA_DIARIA cada año.
-const UMA_DIARIA = 117.31;
+// UMA_DIARIA, CORTE_PASIVO y EJERCICIO_PASIVO viven en lib/ejercicio.js (origen único).
 const LIMITE_UMAS_CE = 300;
 const TOPE_EMERGENTE = Math.round(UMA_DIARIA * LIMITE_UMAS_CE * 100) / 100; // $35,193.00
 
-// Corte de cierre: lo que se CAPTURE a partir de esta fecha se registra como
-// PASIVO del ejercicio siguiente (no cuenta al presupuesto del año en curso).
-// La regla real vive en la BD (migración 070_corte_pasivo_2027.sql); esto es
-// solo el aviso al capturista. Mantén ambos valores en sincronía cada año.
-const CORTE_PASIVO = "2026-12-09";
-const EJERCICIO_PASIVO = 2027;
+// Corte de cierre: lo que se CAPTURE a partir de CORTE_PASIVO se registra como
+// PASIVO del ejercicio EJERCICIO_PASIVO. La regla real vive en la BD (migración
+// 070_corte_pasivo_2027.sql); esto es solo el aviso al capturista.
 const corteActivo = () => new Date() >= new Date(CORTE_PASIVO + "T00:00:00");
 const fechaCorteTxt = () => new Date(CORTE_PASIVO + "T00:00:00").toLocaleDateString("es-MX", { day: "numeric", month: "long", year: "numeric" });
 const money = (n) => (Number(n) || 0).toLocaleString("es-MX", { style: "currency", currency: "MXN" });

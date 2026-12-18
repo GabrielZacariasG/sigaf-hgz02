@@ -13,6 +13,7 @@ import * as XLSX from "xlsx";
 import { supabase } from "../../../lib/supabaseClient";
 import { leerTodo } from "../../../lib/paginar";
 import { formatCR } from "../../../lib/formatoCR";
+import { EJERCICIO_ACTUAL, EJERCICIOS } from "../../../lib/ejercicio";
 
 const money = (n) => (Number(n) || 0).toLocaleString("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 });
 const money2 = (n) => (Number(n) || 0).toLocaleString("es-MX", { style: "currency", currency: "MXN" });
@@ -50,6 +51,7 @@ const ORDEN_ETAPA = { "OOAD (sin CR)": 0, "OOAD (con CR)": 1, "Devuelta": 2, "Ad
 
 export default function CedulaPage() {
   const [tab, setTab] = useState("resumen");
+  const [ejercicio, setEjercicio] = useState(EJERCICIO_ACTUAL); // año presupuestal que se está viendo
   const [cortes, setCortes] = useState([]);
   const [fecha, setFecha] = useState("");
   const [mensual, setMensual] = useState([]);
@@ -68,20 +70,31 @@ export default function CedulaPage() {
       const [rC, rB, rP, rPa, rF, rA] = await Promise.all([
         supabase.from("dispo_cortes").select("fecha, presupuesto, gasto, disponible").order("fecha", { ascending: false }),
         supabase.from("cedula_bloques").select("*").order("orden"),
-        supabase.from("presupuesto_inicial").select("*").eq("anio", 2026),
+        supabase.from("presupuesto_inicial").select("*"),
         leerTodo((d, h) => supabase.from("partidas").select("id, cuenta_finat, cuenta_prei, nombre").order("id").range(d, h)),
-        leerTodo((d, h) => supabase.from("facturas").select("id, folio_ingreso, folio_proveedor, importe_factura, es_pasivo, estatus_general, estatus_firmas, cr_contrarecibo, fecha_pago, proveedores ( razon_social ), partidas ( cuenta_finat )")
+        leerTodo((d, h) => supabase.from("facturas").select("id, folio_ingreso, folio_proveedor, importe_factura, es_pasivo, anio_asignado, estatus_general, estatus_firmas, cr_contrarecibo, fecha_pago, proveedores ( razon_social ), partidas ( cuenta_finat )")
           .eq("anulada", false).neq("estatus_general", "devuelta_proveedor").order("id").range(d, h)),
-        leerTodo((d, h) => supabase.from("ajustes_devengo").select("importe, contratos ( partidas ( cuenta_finat ) )").order("id").range(d, h)),
+        leerTodo((d, h) => supabase.from("ajustes_devengo").select("importe, anio_presupuestal, contratos ( partidas ( cuenta_finat ) )").order("id").range(d, h)),
       ]);
       const err = [rC, rB, rP, rPa, rF, rA].find((r) => r.error);
       if (err) setMsg("No se pudo cargar: " + err.error.message + " (¿ya se corrió la migración 007?)");
       setCortes(rC.data || []); setBloques(rB.data || []); setPptoIni(rP.data || []); setPartidas(rPa.data || []);
       setFacturas(rF.data || []); setAjustes(rA.data || []);
-      setFecha((rC.data || [])[0]?.fecha || "");
-      if (!(rC.data || []).length) setCargando(false);
+      const dC = rC.data || [];
+      setFecha(dC.find((c) => String(c.fecha).slice(0, 4) === String(EJERCICIO_ACTUAL))?.fecha || dC[0]?.fecha || "");
+      if (!dC.length) setCargando(false);
     })();
   }, []);
+
+  // Cortes de dispo del ejercicio elegido (el selector de fecha solo muestra los suyos)
+  const cortesAnio = useMemo(() => cortes.filter((c) => String(c.fecha).slice(0, 4) === String(ejercicio)), [cortes, ejercicio]);
+  // Al cambiar de ejercicio, salta a la dispo más reciente de ese año
+  useEffect(() => {
+    if (!cortes.length) return;
+    setFecha((f) => (cortesAnio.some((c) => c.fecha === f) ? f : (cortesAnio[0]?.fecha || "")));
+    setAbierta(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ejercicio, cortes]);
 
   // Dispo del corte elegido (por cuenta y mes)
   useEffect(() => {
@@ -102,10 +115,12 @@ export default function CedulaPage() {
     const m = {};
     const get = (c) => (m[c] ||= { ...cero(), facturas: [] });
     for (const r of mensual) { const o = get(r.cuenta_finat); for (const c of ["presupuesto", "gasto", "comprometido", "precomprometido", "disponible"]) o[c] += Number(r[c]) || 0; }
-    for (const f of facturas) { const c = f.partidas?.cuenta_finat; if (!c) continue; const o = get(c); const imp = Number(f.importe_factura) || 0; if (f.es_pasivo) o.pasivo += imp; else o.devengado += imp; o.facturas.push(f); }
-    for (const a of ajustes) { const c = a.contratos?.partidas?.cuenta_finat; if (!c) continue; get(c).devengado += Number(a.importe) || 0; }
+    // Solo el ejercicio elegido: las facturas se cargan al año en que se liquidan (anio_asignado).
+    // Una factura forzada a pasivo del año siguiente (corte de cierre) sale de la cédula de este año.
+    for (const f of facturas) { if (Number(f.anio_asignado) !== ejercicio) continue; const c = f.partidas?.cuenta_finat; if (!c) continue; const o = get(c); const imp = Number(f.importe_factura) || 0; if (f.es_pasivo) o.pasivo += imp; else o.devengado += imp; o.facturas.push(f); }
+    for (const a of ajustes) { if (Number(a.anio_presupuestal) !== ejercicio) continue; const c = a.contratos?.partidas?.cuenta_finat; if (!c) continue; get(c).devengado += Number(a.importe) || 0; }
     return m;
-  }, [mensual, facturas, ajustes]);
+  }, [mensual, facturas, ajustes, ejercicio]);
 
   // Estructura de la cédula: bloques en orden + cuentas no clasificadas
   const estructura = useMemo(() => {
@@ -128,7 +143,7 @@ export default function CedulaPage() {
   const exportar = () => {
     const wb = XLSX.utils.book_new();
     if (tab === "resumen") {
-      const enc = ["CUENTA CONTABLE (FINAT)", "CUENTA ANTERIOR (PREI)", "NOMBRE", "PRESUPUESTO", "GASTO", "COMPROMETIDO", "PRE-COMPROMETIDO", "DISPONIBLE", "AVANCE GASTO", "PASIVO", "DEVENGADO 2026", "TOTAL GASTO", "AVANCE GASTO DEVENGADO", "CUENTAS POR PAGAR"];
+      const enc = ["CUENTA CONTABLE (FINAT)", "CUENTA ANTERIOR (PREI)", "NOMBRE", "PRESUPUESTO", "GASTO", "COMPROMETIDO", "PRE-COMPROMETIDO", "DISPONIBLE", "AVANCE GASTO", "PASIVO", `DEVENGADO ${ejercicio}`, "TOTAL GASTO", "AVANCE GASTO DEVENGADO", "CUENTAS POR PAGAR"];
       const fila = (a, b, c, t) => { const v = t.modo === "vacio"; return [a, b, c, t.presupuesto, t.gasto, t.comprometido, t.precomprometido, t.disponible, pct(t.gasto, t.presupuesto), v ? "" : t.pasivo, v ? "" : t.devengado, v ? "" : t.pasivo + t.devengado, v ? "" : pct(t.pasivo + t.devengado, t.presupuesto), v ? "" : t.cxp]; };
       const aoa = [["", "AVANCE PRESUPUESTAL HGZ 2 (SIGAF)"], ["", `Disponibilidad al ${fechaTxt(fecha)}`], []];
       for (const g of estructura) { aoa.push(enc); for (const f of g.filas) aoa.push(fila(f.finat, f.prei, f.nombre, f)); aoa.push(fila("", "", g.bloque, suma(g.filas))); aoa.push([]); }
@@ -142,17 +157,20 @@ export default function CedulaPage() {
     XLSX.writeFile(wb, `CEDULA SIGAF ${tab.toUpperCase()} ${fecha}.xlsx`);
   };
 
+  // Presupuesto inicial del ejercicio elegido
+  const pptoAnio = useMemo(() => pptoIni.filter((p) => Number(p.anio) === ejercicio), [pptoIni, ejercicio]);
+
   // ---------- Pestaña Presupuesto (hoja pto) ----------
   const filasPto = useMemo(() => {
-    const ini = {}; for (const p of pptoIni) ini[p.cuenta_finat] = p;
+    const ini = {}; for (const p of pptoAnio) ini[p.cuenta_finat] = p;
     const vistos = new Set(); const out = [];
     for (const g of estructura) for (const f of g.filas) {
       if (!f.finat || vistos.has(f.finat)) continue; vistos.add(f.finat);
       out.push({ finat: f.finat, prei: f.prei, nombre: f.nombre, inicial: Number(ini[f.finat]?.importe) || 0, modificado: f.presupuesto });
     }
-    for (const p of pptoIni) if (!vistos.has(p.cuenta_finat)) out.push({ finat: p.cuenta_finat, prei: p.cuenta_prei, nombre: p.nombre, inicial: Number(p.importe) || 0, modificado: porCuenta[p.cuenta_finat]?.presupuesto || 0 });
+    for (const p of pptoAnio) if (!vistos.has(p.cuenta_finat)) out.push({ finat: p.cuenta_finat, prei: p.cuenta_prei, nombre: p.nombre, inicial: Number(p.importe) || 0, modificado: porCuenta[p.cuenta_finat]?.presupuesto || 0 });
     return out.filter((r) => Math.abs(r.inicial) >= 0.5 || Math.abs(r.modificado) >= 0.5);
-  }, [estructura, pptoIni, porCuenta]);
+  }, [estructura, pptoAnio, porCuenta]);
 
   // ---------- estilos (forma de la cédula) ----------
   const th = { background: "var(--verde)", color: "#fff", fontSize: 11, fontWeight: 700, textTransform: "uppercase", padding: "6px 8px", textAlign: "center", border: "1px solid rgba(255,255,255,.25)", whiteSpace: "normal", lineHeight: 1.15 };
@@ -184,7 +202,7 @@ export default function CedulaPage() {
   const ANCHOS = [78, 78, 250], IZQ = [0, 78, 156];
   const fija = (i, bg) => ({ position: "sticky", left: IZQ[i], minWidth: ANCHOS[i], maxWidth: ANCHOS[i], zIndex: 1, background: bg || "var(--blanco)", boxShadow: i === 2 ? "2px 0 0 var(--borde)" : undefined });
   const encabezado = (
-    <tr>{["CUENTA CONTABLE (FINAT)", "CUENTA ANTERIOR (PREI)", "NOMBRE", "PRESUPUESTO", "GASTO", "COMPROMETIDO", "PRE-COMPROMETIDO", "DISPONIBLE", "AVANCE GASTO", "PASIVO", "DEVENGADO 2026", "TOTAL GASTO", "AVANCE GASTO DEVENGADO", "CUENTAS POR PAGAR"].map((h, i) => (
+    <tr>{["CUENTA CONTABLE (FINAT)", "CUENTA ANTERIOR (PREI)", "NOMBRE", "PRESUPUESTO", "GASTO", "COMPROMETIDO", "PRE-COMPROMETIDO", "DISPONIBLE", "AVANCE GASTO", "PASIVO", `DEVENGADO ${ejercicio}`, "TOTAL GASTO", "AVANCE GASTO DEVENGADO", "CUENTAS POR PAGAR"].map((h, i) => (
       <th key={h} style={{ ...th, position: "sticky", top: 0, zIndex: i < 3 ? 3 : 2, ...(i < 3 ? { left: IZQ[i], minWidth: ANCHOS[i], maxWidth: ANCHOS[i] } : {}) }}>{h}</th>
     ))}</tr>
   );
@@ -224,13 +242,18 @@ export default function CedulaPage() {
     <div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 10 }}>
         <div>
-          <h1 style={{ fontSize: 22, margin: 0 }}>Cédula de gasto 2026</h1>
+          <h1 style={{ fontSize: 22, margin: 0 }}>Cédula de gasto {ejercicio}</h1>
           <div style={{ fontSize: 13, color: "var(--texto-suave)" }}>AVANCE PRESUPUESTAL HGZ 2 · disponibilidad (IMKK022) al {fechaTxt(fecha)}</div>
         </div>
         <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
           {btnTab("resumen", "Resumen")}{btnTab("pto", "Presupuesto")}
+          {EJERCICIOS.length > 1 && (
+            <select value={ejercicio} onChange={(e) => setEjercicio(Number(e.target.value))} title="Ejercicio presupuestal" style={{ padding: "6px 8px", borderRadius: 8, border: "1px solid var(--verde)", fontSize: 13, fontWeight: 700, color: "var(--verde)" }}>
+              {EJERCICIOS.map((a) => <option key={a} value={a}>Ejercicio {a}</option>)}
+            </select>
+          )}
           <select value={fecha} onChange={(e) => { setFecha(e.target.value); setAbierta(null); }} style={{ padding: "6px 8px", borderRadius: 8, border: "1px solid var(--borde)", fontSize: 13 }}>
-            {cortes.map((c) => <option key={c.fecha} value={c.fecha}>Dispo del {fechaTxt(c.fecha)}</option>)}
+            {cortesAnio.map((c) => <option key={c.fecha} value={c.fecha}>Dispo del {fechaTxt(c.fecha)}</option>)}
           </select>
           <button className="boton secundario" onClick={exportar} disabled={!fecha} style={{ fontSize: 13 }}>⬇ Descargar como cédula</button>
           <Link href="/disponibilidad/cargar" className="boton secundario" style={{ fontSize: 13, textDecoration: "none" }}>Cargar dispo</Link>
@@ -277,7 +300,7 @@ export default function CedulaPage() {
       {!cargando && fecha && tab === "resumen" && corte && (
         <p style={{ fontSize: 12, color: "var(--texto-suave)", marginTop: 8 }}>
           Cuadre con el sistema: total del corte {money2(corte.presupuesto)} de presupuesto y {money2(corte.disponible)} de disponible (unidad 10102).
-          Pasivo y Devengado 2026 = facturas registradas en SIGAF (sin anuladas ni devueltas) + ajustes de devengo. Cuentas por pagar = Total gasto − Gasto del sistema.
+          Pasivo y Devengado {ejercicio} = facturas registradas en SIGAF (sin anuladas ni devueltas) + ajustes de devengo. Cuentas por pagar = Total gasto − Gasto del sistema.
         </p>
       )}
 
@@ -296,7 +319,7 @@ export default function CedulaPage() {
                   <td style={tdN}>{money(r.inicial)}</td><td style={tdN}>{money(r.modificado)}</td><td style={{ ...tdN, color: dif < -0.5 ? "var(--rojo)" : undefined }}>{money(dif)}</td></tr>); })}</tbody>
             </table>
           </div>
-          <p style={{ fontSize: 12, color: "var(--texto-suave)", marginTop: 8 }}>Presupuesto inicial: {pptoIni[0]?.fuente || "—"}. Modificado: presupuesto de la dispo del {fechaTxt(fecha)}.</p>
+          <p style={{ fontSize: 12, color: "var(--texto-suave)", marginTop: 8 }}>Presupuesto inicial: {pptoAnio[0]?.fuente || "—"}. Modificado: presupuesto de la dispo del {fechaTxt(fecha)}.</p>
         </div>
       )}
     </div>

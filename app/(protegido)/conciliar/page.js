@@ -4,9 +4,10 @@ import { useState } from "react";
 import Link from "next/link";
 import * as XLSX from "xlsx";
 import { supabase } from "../../../lib/supabaseClient";
+import { EJERCICIO_ACTUAL } from "../../../lib/ejercicio";
 
 const money = (n) => (Number(n) || 0).toLocaleString("es-MX", { style: "currency", currency: "MXN" });
-const PERIODO = "2026";
+const PERIODO = String(EJERCICIO_ACTUAL);
 
 const normFactura = (v) => String(v ?? "").toUpperCase().replace(/\(([A-ZÑ0-9]{2,10})\)/g, "").replace(/[^A-Z0-9]/g, "");
 const normProv = (v) => String(v ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12);

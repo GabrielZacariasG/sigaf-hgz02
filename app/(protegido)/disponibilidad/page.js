@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { supabase } from "../../../lib/supabaseClient";
+import { EJERCICIO_ACTUAL } from "../../../lib/ejercicio";
 
 const money = (n) =>
   (Number(n) || 0).toLocaleString("es-MX", { style: "currency", currency: "MXN" });
@@ -62,9 +63,9 @@ export default function DisponibilidadIndexPage() {
 
         const dispByCuenta = {};
         (rD.data || []).forEach((d) => { dispByCuenta[d.cuenta_prei] = d; });
-        // Gasto FINAT del ejercicio 2026, igual que el detalle de la cuenta (que filtra periodo "2026")
+        // Gasto FINAT del ejercicio en curso, igual que el detalle de la cuenta (que filtra ese periodo)
         const finatByCuenta = {};
-        (rD.data || []).forEach((d) => { if (String(d.periodo) === "2026" && d.gasto != null) finatByCuenta[d.cuenta_prei] = Number(d.gasto); });
+        (rD.data || []).forEach((d) => { if (String(d.periodo) === String(EJERCICIO_ACTUAL) && d.gasto != null) finatByCuenta[d.cuenta_prei] = Number(d.gasto); });
 
         // Techo por partida = suma de montos máximos de sus contratos (comprometido)
         const techoByPartida = {};
@@ -152,7 +153,7 @@ export default function DisponibilidadIndexPage() {
         <div>
           <h1 style={{ fontSize: 22, margin: 0 }}>Disponibilidad presupuestal</h1>
           <div style={{ fontSize: 13, color: "var(--texto-suave)" }}>
-            Ejercicio 2026 · {capitulos.length} capítulo(s) · {G.cuentas} cuenta(s) · {G.n} facturas
+            Ejercicio {EJERCICIO_ACTUAL} · {capitulos.length} capítulo(s) · {G.cuentas} cuenta(s) · {G.n} facturas
           </div>
         </div>
         <Link href="/cierre" className="boton secundario" style={{ textDecoration: "none", fontSize: 13 }}>La dispo se sube en “Cierre por disponibilidad” →</Link>
@@ -162,7 +163,7 @@ export default function DisponibilidadIndexPage() {
 
       {capitulos.length > 0 && (
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 12, marginTop: 16 }}>
-          <div style={kpi}><div style={kLbl}>Presupuesto 2026</div><div style={kNum}>{money(G.presupuesto)}</div></div>
+          <div style={kpi}><div style={kLbl}>Presupuesto {EJERCICIO_ACTUAL}</div><div style={kNum}>{money(G.presupuesto)}</div></div>
           <div style={kpi}><div style={kLbl}>Gasto total</div><div style={kNum}>{money(G.gasto)}</div>{pctEjercido != null && <div style={{ ...kLbl, marginTop: 3 }}>{pctEjercido}% ejercido</div>}</div>
           <div style={kpi}><div style={kLbl}>Pasivo (periodo anterior)</div><div style={{ ...kNum, color: "#B45309" }}>{money(G.pasivo)}</div></div>
           <div style={kpi}><div style={kLbl}>Disponible</div><div style={{ ...kNum, color: "var(--verde)" }}>{money(G.disponible)}</div></div>
@@ -243,7 +244,7 @@ export default function DisponibilidadIndexPage() {
       <p style={{ fontSize: 12, color: "var(--texto-suave)", marginTop: 16 }}>
         <strong>Diferencia</strong> = gasto de SIGAF (con devengo) − gasto de FINAT del reporte dispo: en rojo, gasto que FINAT todavía
         no tiene; en naranja, FINAT tiene más gasto que SIGAF. Cada cuenta enlaza a su detalle: gasto vs FINAT, partición pasivo/corriente y las facturas. El <strong>pasivo</strong> es
-        gasto de periodos anteriores cubierto con presupuesto 2026. El presupuesto viene del reporte <code>dispo</code>; súbelo con
+        gasto de periodos anteriores cubierto con presupuesto {EJERCICIO_ACTUAL}. El presupuesto viene del reporte <code>dispo</code>; súbelo con
         el botón de arriba para actualizar todas las cuentas de una vez.
       </p>
     </div>

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { supabase } from "../../../lib/supabaseClient";
 import { leerDispoIMKK022 } from "../../../lib/dispo";
 import { formatCR } from "../../../lib/formatoCR";
+import { EJERCICIO_ACTUAL } from "../../../lib/ejercicio";
 
 const money = (n) => (Number(n) || 0).toLocaleString("es-MX", { style: "currency", currency: "MXN" });
 const TOL = 1.0; // tolerancia de cuadre ($1)
@@ -109,7 +110,7 @@ export default function CierrePage() {
       const { data: maxRows } = await supabase.from("disponibilidad_diaria").select("fecha").order("fecha", { ascending: false }).limit(1);
       if ((maxRows?.[0]?.fecha || f) <= f) {
         const payloadPres = cuentas.map((c) => ({
-          cuenta_prei: c.cuenta_finat, periodo: "2026",
+          cuenta_prei: c.cuenta_finat, periodo: String(EJERCICIO_ACTUAL),
           presupuesto: c.presupuesto, gasto: c.gasto, comprometido: c.comprometido,
           precomprometido: c.precomprometido, disponible: c.disponible, actualizado_at: new Date().toISOString(),
         }));

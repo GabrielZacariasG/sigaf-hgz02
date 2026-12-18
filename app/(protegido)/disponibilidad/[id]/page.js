@@ -7,6 +7,7 @@ import { supabase } from "../../../../lib/supabaseClient";
 import { LABEL_GENERAL, LABEL_FIRMAS, LABEL_PEDIDO } from "../../../../lib/estatus";
 import { leerTodo } from "../../../../lib/paginar";
 import { formatCR } from "../../../../lib/formatoCR";
+import { EJERCICIO_ACTUAL } from "../../../../lib/ejercicio";
 
 const money = (n) =>
   (Number(n) || 0).toLocaleString("es-MX", { style: "currency", currency: "MXN" });
@@ -43,7 +44,7 @@ export default function DetalleCuentaPage() {
         leerTodo((d, h) => supabase.from("facturas").select(
           "id, folio_ingreso, folio_proveedor, importe_factura, es_pasivo, mes_presupuestal, anio_presupuestal, tipo_entrega, num_pacientes, cr_contrarecibo, periodo_inicio, periodo_fin, estatus_general, estatus_firmas, estatus_pedido_recepcion, contratos ( numero_interno, vigencia_inicio, vigencia_fin )"
         ).eq("partida_id", id).eq("anulada", false).neq("estatus_general", "devuelta_proveedor").order("id").range(d, h)),
-        cuenta ? supabase.from("disponibilidad_presupuestal").select("*").eq("cuenta_prei", cuenta).eq("periodo", "2026").maybeSingle() : Promise.resolve({ data: null }),
+        cuenta ? supabase.from("disponibilidad_presupuestal").select("*").eq("cuenta_prei", cuenta).eq("periodo", String(EJERCICIO_ACTUAL)).maybeSingle() : Promise.resolve({ data: null }),
         supabase.from("ajustes_devengo").select("importe, contratos!inner(partida_id)").eq("contratos.partida_id", id),
         supabase.from("contratos").select("numero_interno, vigencia_inicio, vigencia_fin, monto_maximo, proveedores ( razon_social )").eq("partida_id", id),
       ]);
@@ -64,7 +65,7 @@ export default function DetalleCuentaPage() {
   const gastoFacturas = facturas.reduce((a, f) => a + Number(f.importe_factura || 0), 0);
   const gastoTotal = gastoFacturas + devengo;
   const pasivo = facturas.filter((f) => f.es_pasivo).reduce((a, f) => a + Number(f.importe_factura || 0), 0);
-  const gasto2026 = gastoTotal - pasivo;
+  const gastoEjercicio = gastoTotal - pasivo;
   const esReflejada = (f) => f.estatus_general === "gasto_reflejado";
   const reflejado = facturas.filter(esReflejada).reduce((a, f) => a + Number(f.importe_factura || 0), 0);
   const finat = disp ? Number(disp.gasto || 0) : null;
@@ -114,14 +115,14 @@ export default function DetalleCuentaPage() {
       </div>
       <h1 style={{ fontSize: 22, margin: 0 }}>Disponibilidad presupuestal</h1>
       <div style={{ fontSize: 13, color: "var(--texto-suave)" }}>
-        {capitulo && <strong>{capitulo}</strong>} · Cuenta {partida?.cuenta_finat || "—"} · {partida?.nombre} · ejercicio 2026
+        {capitulo && <strong>{capitulo}</strong>} · Cuenta {partida?.cuenta_finat || "—"} · {partida?.nombre} · ejercicio {EJERCICIO_ACTUAL}
       </div>
 
       {error && <p style={{ color: "var(--rojo)", fontSize: 13, marginTop: 12 }}>{error}</p>}
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: 12, marginTop: 16 }}>
         {esIntegrales ? (
-          <div style={card}><div style={{ fontSize: 12, color: "var(--texto-suave)" }}>Presupuesto 2026</div><div style={{ fontSize: 21, fontWeight: 700 }}>{disp ? money(disp.presupuesto) : "—"}</div>{disp && <div style={{ fontSize: 11, color: "var(--texto-suave)", marginTop: 4 }}>Disponible: {money(disp.disponible)}</div>}</div>
+          <div style={card}><div style={{ fontSize: 12, color: "var(--texto-suave)" }}>Presupuesto {EJERCICIO_ACTUAL}</div><div style={{ fontSize: 21, fontWeight: 700 }}>{disp ? money(disp.presupuesto) : "—"}</div>{disp && <div style={{ fontSize: 11, color: "var(--texto-suave)", marginTop: 4 }}>Disponible: {money(disp.disponible)}</div>}</div>
         ) : (
           <div style={card}><div style={{ fontSize: 12, color: "var(--texto-suave)" }}>Comprometido (contratos)</div><div style={{ fontSize: 21, fontWeight: 700 }}>{comprometido > 0 ? money(comprometido) : "—"}</div><div style={{ fontSize: 11, color: "var(--texto-suave)", marginTop: 4 }}>Σ monto máximo de {contratos.length} contrato(s)</div></div>
         )}
@@ -130,7 +131,7 @@ export default function DetalleCuentaPage() {
           <div style={card}><div style={{ fontSize: 12, color: "var(--texto-suave)" }}>Saldo de contratos</div><div style={{ fontSize: 21, fontWeight: 700, color: saldoContratos < 0 ? "var(--rojo)" : "var(--verde)" }}>{comprometido > 0 ? money(saldoContratos) : "—"}</div><div style={{ fontSize: 11, color: "var(--texto-suave)", marginTop: 4 }}>máximo − gasto</div></div>
         )}
         <div style={card}><div style={{ fontSize: 12, color: "var(--texto-suave)" }}>Pasivo (periodo anterior)</div><div style={{ fontSize: 21, fontWeight: 700, color: "#B45309" }}>{money(pasivo)}</div><div style={{ fontSize: 11, color: "var(--texto-suave)", marginTop: 4 }}>{facturas.filter(f => f.es_pasivo).length} facturas</div></div>
-        <div style={card}><div style={{ fontSize: 12, color: "var(--texto-suave)" }}>Gasto ejercicio 2026</div><div style={{ fontSize: 21, fontWeight: 700 }}>{money(gasto2026)}</div></div>
+        <div style={card}><div style={{ fontSize: 12, color: "var(--texto-suave)" }}>Gasto ejercicio {EJERCICIO_ACTUAL}</div><div style={{ fontSize: 21, fontWeight: 700 }}>{money(gastoEjercicio)}</div></div>
         <div style={card}><div style={{ fontSize: 12, color: "var(--texto-suave)" }}>Devengado</div><div style={{ fontSize: 21, fontWeight: 700 }}>{money(devengo)}</div><div style={{ fontSize: 11, color: "var(--texto-suave)", marginTop: 4 }}>no es factura</div></div>
       </div>
 
