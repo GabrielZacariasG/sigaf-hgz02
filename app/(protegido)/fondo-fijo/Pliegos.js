@@ -7,18 +7,13 @@ import { DESTINOS, GRUPOS, TIPOS_CONTRATACION, esTransportes, revisarPliego, tab
 import { compararConPrecarga, folioNorm, leerControl, leerInforme, unirPrecarga } from "../../../lib/pliegosPrecarga";
 import { TIPOS_GASTO } from "../../../lib/reembolsos";
 import { claveGasto, deducirImportes, hoyLocal, mesDeFecha, money, pliegoParaFiltro } from "../../../lib/fondoFijo";
-import { Mensaje, chico, dos, et, fCorta, inp, pestana, rejilla, tarjeta, td, th, titulo } from "./comun";
+import { Mensaje, chico, dos, et, fCorta, iconoBtn, inp, miniBtn, pestana, pill, rejilla, tarjeta, td, tdm, th, titulo } from "./comun";
 import DetalleGasto from "./DetalleGasto";
 import ReciboPliego from "../../../lib/ReciboPliego";
 
 const VACIO = { folio: "", fecha: "", matricula: "", tc: "", gj: "", calidad: "", folioChofer: "", destino: "", unidad: "", salida: "", llegada: "", salidaDestino: "", regreso: "", importe: "", casetas: "", boletos: "", motivo: "", infarto: "NO", paciente: "", tp01: "", recibido: "", pago: "" };
 const NOMBRE_TABLA = { BASE: "personal de base", OPER: "operativo y Estatuto A", PK: "grupo P/K", JG: "grupo J-G" };
 const num = (v) => Number(v) || 0;
-// Píldoras de estatus y botones compactos de la bandeja de pliegos.
-const pill = (bg, fg) => ({ fontSize: 11, fontWeight: 700, color: fg, background: bg, padding: "2px 9px", borderRadius: 999, whiteSpace: "nowrap" });
-const miniBtn = { padding: "4px 9px", fontSize: 12, whiteSpace: "nowrap" };
-const iconoBtn = { padding: "4px 8px", fontSize: 13, lineHeight: 1, whiteSpace: "nowrap" };
-const tdm = { ...td, verticalAlign: "middle" };
 
 export default function Pliegos({ gastos, precarga, comisionados, reembolsos = [], recargar, armarCon }) {
   const [vista, setVista] = useState("porLlegar");

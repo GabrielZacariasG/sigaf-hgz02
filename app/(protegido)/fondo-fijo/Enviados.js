@@ -4,13 +4,11 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "../../../lib/supabaseClient";
 import { armarReembolso, TIPOS_GASTO } from "../../../lib/reembolsos";
 import { gastoParaReembolso, leerTodo, ligarComprobantes, money } from "../../../lib/fondoFijo";
-import { Mensaje, chico, fCorta, inp, tarjeta, td, th } from "./comun";
+import { Mensaje, fCorta, inp, miniBtn, pill, tarjeta, td, tdm, th } from "./comun";
 import Formatos from "./Formatos";
 import { formatCR } from "../../../lib/formatoCR";
 import DetalleGasto from "./DetalleGasto";
 import { folioOficio } from "./Reembolsos";
-
-const PAGO = { P: "Pagado", N: "Sin pagar", X: "Cancelado" };
 
 export default function Enviados({ gastos, reembolsos, recargar }) {
   const [comps, setComps] = useState([]);
@@ -73,8 +71,19 @@ export default function Enviados({ gastos, reembolsos, recargar }) {
         <span style={{ fontSize: 12, color: "var(--texto-suave)" }}>El CR y el pago salen de los reportes cargados en "Cargar reportes" (hoy hay {new Set(comps.map((c) => c.cbte)).size}). Los que cuadran se ligan solos; los que no cuadran quedan con botón <strong>Guardar CR</strong> para revisar.</span>
       </div>
       <Mensaje msg={msg} />
-      <table style={{ width: "100%", borderCollapse: "collapse" }}>
-        <thead><tr>{["Solicitud", "Fecha", "Compr.", "Total", "CR", "Pago", "Observación", ""].map((t) => <th key={t} style={th}>{t}</th>)}</tr></thead>
+      <table className="ff-enviados" style={{ width: "100%", borderCollapse: "collapse" }}>
+        <thead>
+          <tr>
+            <th style={th}>Solicitud</th>
+            <th style={th}>Fecha</th>
+            <th style={{ ...th, textAlign: "center" }}>Compr.</th>
+            <th style={{ ...th, textAlign: "right" }}>Total</th>
+            <th style={th}>CR</th>
+            <th style={th}>Pago</th>
+            <th style={th}>Observación</th>
+            <th style={{ ...th, textAlign: "right" }}>Acciones</th>
+          </tr>
+        </thead>
         <tbody>
           {lista.map((r) => {
             const c = ligas.get(r.id);
@@ -85,17 +94,41 @@ export default function Enviados({ gastos, reembolsos, recargar }) {
             return (
               <Fragment key={r.id}>
               <tr style={{ opacity: r.estatus === "cancelado" ? 0.55 : 1 }}>
-                <td style={{ ...td, fontWeight: 600 }}>{r.solicitud}{c?.texto && <div style={{ fontSize: 11, fontWeight: 400, color: "var(--texto-suave)" }}>{c.texto}</div>}</td>
-                <td style={td}>{fCorta(r.fecha)}</td>
-                <td style={td}><button onClick={() => setAbierto(expandida ? null : r.id)} style={linkBtn} title="Ver qué pliegos la componen">{r.comprobantes} {expandida ? "▾" : "▸"}</button></td>
-                <td style={{ ...td, textAlign: "right", whiteSpace: "nowrap" }}>{money(r.total)}</td>
-                <td style={td}>{formatCR(r.cr) || (c ? <span>{formatCR(c.cbte)} <span style={{ fontSize: 11, color: "var(--texto-suave)" }}>(sin guardar)</span></span> : r.estatus === "cancelado" ? "—" : <span style={{ color: "#92400e" }}>Esperando</span>)}</td>
-                <td style={td}>{c ? PAGO[c.pago] || c.pago || "—" : "—"}{c?.programado && c.pago !== "P" && <div style={{ fontSize: 11, color: "var(--texto-suave)" }}>Prog. {fCorta(c.programado)}</div>}</td>
-                <td style={{ ...td, color: notas.length ? "#92400e" : "inherit" }}>{notas.join(" ") || "—"}</td>
-                <td style={{ ...td, whiteSpace: "nowrap" }}>
-                  {r.numero != null && r.estatus !== "cancelado" && r.origen === "sigaf" && <button className="boton secundario" style={chico} onClick={() => verFormatos(r)}>Formatos</button>}{" "}
-                  {c?.nuevo && !r.cr && <button className="boton secundario" style={chico} onClick={() => guardarCR(r, c.cbte)}>Guardar CR</button>}{" "}
-                  {r.estatus !== "cancelado" && r.origen === "sigaf" && <button className="boton secundario" style={chico} onClick={() => cancelar(r)}>Cancelar</button>}
+                <td style={{ ...tdm, fontWeight: 600 }}>{r.solicitud}{c?.texto && <div style={{ fontSize: 11, fontWeight: 400, color: "var(--texto-suave)" }}>{c.texto}</div>}</td>
+                <td style={{ ...tdm, whiteSpace: "nowrap" }}>{fCorta(r.fecha)}</td>
+                <td style={{ ...tdm, textAlign: "center" }}><button onClick={() => setAbierto(expandida ? null : r.id)} style={linkBtn} title="Ver qué pliegos la componen">{r.comprobantes} {expandida ? "▾" : "▸"}</button></td>
+                <td style={{ ...tdm, textAlign: "right", whiteSpace: "nowrap", fontWeight: 600 }}>{money(r.total)}</td>
+                <td style={{ ...tdm, whiteSpace: "nowrap" }}>
+                  {r.cr
+                    ? <span style={{ fontWeight: 600 }}>{formatCR(r.cr)}</span>
+                    : c
+                      ? <span style={{ display: "inline-flex", flexDirection: "column", gap: 2, alignItems: "flex-start" }}>
+                          <span style={pill("#fef3c7", "#92400e")}>{formatCR(c.cbte)}</span>
+                          <span style={{ fontSize: 10, color: "var(--texto-suave)" }}>sin guardar</span>
+                        </span>
+                      : r.estatus === "cancelado"
+                        ? <span style={{ color: "var(--texto-suave)" }}>—</span>
+                        : <span style={pill("#f1f5f9", "#475569")}>Esperando</span>}
+                </td>
+                <td style={tdm}>
+                  {c
+                    ? (c.pago === "P" ? <span style={pill("#dcfce7", "#15803d")}>Pagado</span>
+                      : c.pago === "X" ? <span style={pill("#f1f5f9", "#475569")}>Cancelado</span>
+                      : <span style={pill("#fef3c7", "#92400e")}>Sin pagar</span>)
+                    : <span style={{ color: "var(--texto-suave)" }}>—</span>}
+                  {c?.programado && c.pago !== "P" && <div style={{ fontSize: 11, color: "var(--texto-suave)", marginTop: 2 }}>Prog. {fCorta(c.programado)}</div>}
+                </td>
+                <td style={tdm}>
+                  {notas.length
+                    ? <span style={{ fontSize: 12, color: "#92400e", background: "#fff7ed", border: "1px solid #fed7aa", borderRadius: 8, padding: "3px 8px", display: "inline-block" }}>⚠ {notas.join(" ")}</span>
+                    : <span style={{ color: "var(--texto-suave)" }}>—</span>}
+                </td>
+                <td style={{ ...tdm, whiteSpace: "nowrap" }}>
+                  <div style={{ display: "flex", gap: 4, justifyContent: "flex-end" }}>
+                    {r.numero != null && r.estatus !== "cancelado" && r.origen === "sigaf" && <button className="boton secundario" style={miniBtn} onClick={() => verFormatos(r)}>Formatos</button>}
+                    {c?.nuevo && !r.cr && <button className="boton secundario" style={miniBtn} onClick={() => guardarCR(r, c.cbte)}>Guardar CR</button>}
+                    {r.estatus !== "cancelado" && r.origen === "sigaf" && <button className="boton secundario" style={miniBtn} onClick={() => cancelar(r)}>Cancelar</button>}
+                  </div>
                 </td>
               </tr>
               {expandida && (
@@ -132,6 +165,7 @@ export default function Enviados({ gastos, reembolsos, recargar }) {
           {!lista.length && <tr><td colSpan={8} style={td}>No hay reembolsos.</td></tr>}
         </tbody>
       </table>
+      <style>{`.ff-enviados > tbody > tr:hover{background:color-mix(in srgb, var(--verde) 6%, transparent);}`}</style>
       {verDetalle && <DetalleGasto gasto={verDetalle.g} reembolso={verDetalle.r} onClose={() => setVerDetalle(null)} />}
     </div>
   );
