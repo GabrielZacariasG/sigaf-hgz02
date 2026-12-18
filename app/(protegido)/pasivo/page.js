@@ -102,8 +102,10 @@ export default function PasivoPage() {
 
   const d = useMemo(() => {
     if (!facturas) return null;
-    // Forzadas a pasivo: es_pasivo y aún no pagadas (igual que la tarjeta del tablero).
-    const forzadas = facturas.filter((f) => f.es_pasivo && etapaDe(f) !== "pagada")
+    // Forzadas a pasivo: es_pasivo y que SIGUEN siendo obligación nuestra. Se excluyen
+    // las que ya tienen CR (contra-recibo = van a pago, ya salieron de nuestra cancha),
+    // las pagadas y las devueltas al proveedor.
+    const forzadas = facturas.filter((f) => f.es_pasivo && sinCR(f) && !["pagada", "devuelta"].includes(etapaDe(f)))
       .sort((a, b) => (Number(b.importe_factura) || 0) - (Number(a.importe_factura) || 0));
     // Candidatas: vivas (no pagadas ni devueltas), de 2025/2026, sin CR, no marcadas ya como pasivo.
     const vivas = (f) => !["pagada", "devuelta"].includes(etapaDe(f));
