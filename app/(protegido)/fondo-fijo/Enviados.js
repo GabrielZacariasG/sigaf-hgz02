@@ -21,24 +21,54 @@ export default function Enviados({ gastos, reembolsos, recargar }) {
   const compsDe = (r) => gastos.filter((g) => g.reembolso_id === r.id && !g.anulado);
   useEffect(() => { leerTodo(() => supabase.from("comprobantes_ooad").select("cbte, factura_txt, importe, estado_entrada, estado_pago, fecha_prog_pago, fecha_emision").ilike("no_proveedor", "%49051").order("cbte").order("linea")).then(setComps).catch((e) => setMsg({ error: true, t: e.message })); }, []);
   const ligas = useMemo(() => ligarComprobantes(reembolsos, comps), [reembolsos, comps]);
-  // Auto-ligado: al cargar los reportes, guarda solo el CR de los reembolsos que cuadran
-  // limpio (detectado por número de solicitud y sin diferencias). Los que traen algún aviso
-  // (p. ej. importe distinto) NO se guardan solos: se dejan con su botón para revisar.
+  // Auto-guardado al cargar los reportes: guarda el CR, el estado de pago y su fecha.
+  //  · CR: solo cuando el cruce es limpio (por número de solicitud y sin diferencias de importe);
+  //    los que traen algún aviso quedan con su botón "Guardar CR" para revisar a mano.
+  //  · Pago y fecha: se guardan en cuanto el reembolso tiene su comprobante ligado (CR guardado,
+  //    o cruce limpio), para que el "Pagado" no desaparezca cuando no hay reportes cargados.
+  // La referencia de pago (número de cheque) NO viene en los reportes: se captura a mano.
   const ligando = useRef(false);
+  const faltaColumnaPago = useRef(false);   // si aún no se corre la migración 098, no reintentar el pago
   useEffect(() => {
     if (ligando.current || !comps.length) return;
-    const porLigar = reembolsos.filter((r) => {
-      if (r.cr || r.estatus === "cancelado") return false;
+    const dISO = (d) => (d ? String(d).slice(0, 10) : null);
+    const crUpd = [], pagoUpd = [];
+    for (const r of reembolsos) {
+      if (r.estatus === "cancelado") continue;
       const c = ligas.get(r.id);
-      return c && c.nuevo && !(c.avisos && c.avisos.length);
-    });
-    if (!porLigar.length) return;
+      if (!c) continue;
+      // El cruce es firme si ya es por CR guardado, o si es nuevo pero sin avisos.
+      const firme = !c.nuevo || !(c.avisos && c.avisos.length);
+      if (!r.cr && c.nuevo && firme) crUpd.push([r, c.cbte]);
+      if (firme && !faltaColumnaPago.current) {
+        const ch = {};
+        const pagado = c.pago === "P";
+        if (!!r.pagado !== pagado) ch.pagado = pagado;
+        const prog = dISO(c.programado);
+        if (prog && dISO(r.fecha_prob_pago) !== prog) ch.fecha_prob_pago = prog;
+        if (Object.keys(ch).length) pagoUpd.push([r, ch]);
+      }
+    }
+    if (!crUpd.length && !pagoUpd.length) return;
     ligando.current = true;
     (async () => {
       try {
-        await Promise.all(porLigar.map((r) => supabase.from("ff_reembolsos").update({ cr: ligas.get(r.id).cbte }).eq("id", r.id)));
+        // 1) CR (limpio): aparte, para que nunca dependa de la columna de pago.
+        if (crUpd.length) await Promise.all(crUpd.map(([r, cbte]) => supabase.from("ff_reembolsos").update({ cr: cbte }).eq("id", r.id)));
+        // 2) Pago y fecha: si falta la migración 098, se marca y no se reintenta.
+        let pagoOk = 0;
+        for (const [r, ch] of pagoUpd) {
+          const { error } = await supabase.from("ff_reembolsos").update(ch).eq("id", r.id);
+          if (error) { if (/pagado/i.test(error.message)) faltaColumnaPago.current = true; }
+          else pagoOk++;
+        }
         await recargar();
-        setMsg({ t: `Se ligaron automáticamente ${porLigar.length} reembolso(s) a su CR al cargar los reportes.` });
+        const partes = [];
+        if (crUpd.length) partes.push(`${crUpd.length} CR ligado(s)`);
+        if (pagoOk) partes.push(`${pagoOk} con pago actualizado`);
+        let t = partes.length ? `Al cargar los reportes: ${partes.join(" · ")}.` : null;
+        if (faltaColumnaPago.current) t = `${t ? t + " " : ""}Falta correr la migración 098 para guardar el estado de pago.`;
+        if (t) setMsg({ t });
       } catch (e) { setMsg({ error: true, t: e.message }); }
       finally { ligando.current = false; }
     })();
@@ -56,6 +86,13 @@ export default function Enviados({ gastos, reembolsos, recargar }) {
     setMsg(error ? { error: true, t: error.message } : { t: `${r.solicitud} ligado al CR ${cbte}.` });
     if (!error) await recargar();
   };
+  const [cheques, setCheques] = useState({});   // edición de la referencia de pago (cheque) por reembolso
+  const guardarCheque = async (r) => {
+    const val = (cheques[r.id] ?? r.ref_bancaria ?? "").trim() || null;
+    const { error } = await supabase.from("ff_reembolsos").update({ ref_bancaria: val }).eq("id", r.id);
+    setMsg(error ? { error: true, t: error.message } : { t: `${r.solicitud}: referencia de pago ${val ? `guardada (${val})` : "borrada"}.` });
+    if (!error) { setCheques((s) => { const n = { ...s }; delete n[r.id]; return n; }); await recargar(); }
+  };
   const cancelar = async (r) => {
     if (!window.confirm(`¿Cancelar ${r.solicitud}? Sus comprobantes vuelven a quedar por reembolsar.`)) return;
     const { error } = await supabase.rpc("ff_cancelar_reembolso", { p_id: r.id });
@@ -68,7 +105,7 @@ export default function Enviados({ gastos, reembolsos, recargar }) {
       <div style={{ display: "flex", gap: 12, alignItems: "center", marginBottom: 8, flexWrap: "wrap" }}>
         <input style={{ ...inp, maxWidth: 260 }} placeholder="Buscar solicitud o CR" value={busca} onChange={(e) => setBusca(e.target.value)} />
         <label style={{ fontSize: 13 }}><input type="checkbox" checked={cancelados} onChange={(e) => setCancelados(e.target.checked)} /> Ver cancelados</label>
-        <span style={{ fontSize: 12, color: "var(--texto-suave)" }}>El CR y el pago salen de los reportes cargados en "Cargar reportes" (hoy hay {new Set(comps.map((c) => c.cbte)).size}). Los que cuadran se ligan solos; los que no cuadran quedan con botón <strong>Guardar CR</strong> para revisar.</span>
+        <span style={{ fontSize: 12, color: "var(--texto-suave)" }}>El CR y el pago salen de los reportes cargados en "Cargar reportes" (hoy hay {new Set(comps.map((c) => c.cbte)).size}) y se guardan solos; los que no cuadran quedan con botón <strong>Guardar CR</strong> para revisar. La <strong>referencia de pago (cheque)</strong> se captura a mano: abre la fila (▸) y escríbela.</span>
       </div>
       <Mensaje msg={msg} />
       <table className="ff-enviados" style={{ width: "100%", borderCollapse: "collapse" }}>
@@ -111,12 +148,21 @@ export default function Enviados({ gastos, reembolsos, recargar }) {
                         : <span style={pill("#f1f5f9", "#475569")}>Esperando</span>}
                 </td>
                 <td style={tdm}>
-                  {c
-                    ? (c.pago === "P" ? <span style={pill("#dcfce7", "#15803d")}>Pagado</span>
-                      : c.pago === "X" ? <span style={pill("#f1f5f9", "#475569")}>Cancelado</span>
-                      : <span style={pill("#fef3c7", "#92400e")}>Sin pagar</span>)
-                    : <span style={{ color: "var(--texto-suave)" }}>—</span>}
-                  {c?.programado && c.pago !== "P" && <div style={{ fontSize: 11, color: "var(--texto-suave)", marginTop: 2 }}>Prog. {fCorta(c.programado)}</div>}
+                  {(() => {
+                    const cancel = c ? c.pago === "X" : false;
+                    // Con reportes cargados manda el comprobante; sin ellos, solo afirmamos "Pagado"
+                    // cuando está guardado (nunca "Sin pagar" por un valor por defecto).
+                    const pagado = c ? c.pago === "P" : (r.pagado ? true : null);
+                    const fecha = c ? c.programado : r.fecha_prob_pago;
+                    return (<>
+                      {cancel ? <span style={pill("#f1f5f9", "#475569")}>Cancelado</span>
+                        : pagado === null ? <span style={{ color: "var(--texto-suave)" }}>—</span>
+                        : pagado ? <span style={pill("#dcfce7", "#15803d")}>Pagado</span>
+                        : <span style={pill("#fef3c7", "#92400e")}>Sin pagar</span>}
+                      {fecha && !cancel && <div style={{ fontSize: 11, color: "var(--texto-suave)", marginTop: 2 }}>{pagado ? "Pago" : "Prog."} {fCorta(fecha)}</div>}
+                      {r.ref_bancaria && <div style={{ fontSize: 11, color: "var(--texto-suave)", marginTop: 2 }}>Cheque {r.ref_bancaria}</div>}
+                    </>);
+                  })()}
                 </td>
                 <td style={tdm}>
                   {notas.length
@@ -134,11 +180,24 @@ export default function Enviados({ gastos, reembolsos, recargar }) {
               {expandida && (
                 <tr>
                   <td colSpan={8} style={{ ...td, background: "var(--gris-claro, #f7f7f7)" }}>
-                    <div style={{ fontSize: 12.5, color: "var(--texto-suave)", marginBottom: 6, display: "flex", gap: 14, flexWrap: "wrap" }}>
+                    <div style={{ fontSize: 12.5, color: "var(--texto-suave)", marginBottom: 6, display: "flex", gap: 14, flexWrap: "wrap", alignItems: "center" }}>
                       <span>Pliegos/comprobantes de <strong style={{ color: "var(--texto)" }}>{r.solicitud}</strong></span>
                       {r.cr && <span>CR <strong style={{ color: "var(--texto)" }}>{formatCR(r.cr)}</strong></span>}
-                      {r.ref_bancaria && <span>Ref. de pago <strong style={{ color: "var(--texto)" }}>{r.ref_bancaria}</strong></span>}
                       {r.fecha_prob_pago && <span>Pago prob. <strong style={{ color: "var(--texto)" }}>{fCorta(r.fecha_prob_pago)}</strong></span>}
+                      {r.estatus !== "cancelado" && (
+                        <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                          Cheque / ref. de pago:
+                          <input
+                            value={cheques[r.id] ?? r.ref_bancaria ?? ""}
+                            onChange={(e) => setCheques((s) => ({ ...s, [r.id]: e.target.value }))}
+                            placeholder="Número de cheque"
+                            style={{ ...inp, padding: "4px 8px", fontSize: 12, width: 150 }}
+                          />
+                          {(cheques[r.id] ?? r.ref_bancaria ?? "") !== (r.ref_bancaria ?? "") && (
+                            <button className="boton secundario" style={miniBtn} onClick={() => guardarCheque(r)}>Guardar</button>
+                          )}
+                        </span>
+                      )}
                     </div>
                     {compsDe(r).length === 0 ? <div style={{ fontSize: 13 }}>No hay comprobantes ligados a esta relación.</div> : (
                       <table style={{ width: "100%", borderCollapse: "collapse" }}>
