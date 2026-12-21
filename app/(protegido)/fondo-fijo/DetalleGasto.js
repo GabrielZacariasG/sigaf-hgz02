@@ -82,7 +82,8 @@ export default function DetalleGasto({ gasto: g, reembolso, onClose, onEditar })
               <Fila k="Importe a pagar" v={mon(g.importe)} />
               <Fila k="Casetas (peaje)" v={mon(g.casetas)} />
               <Fila k="Boletos de autobús" v={mon(g.boletos)} />
-              <Fila k="Total" v={money(g.total)} fuerte />
+              {Number(g.anticipo) > 0 && <Fila k="− Anticipo (ya entregado)" v={"−" + money(g.anticipo)} />}
+              <Fila k={Number(g.anticipo) > 0 ? "Total (neto)" : "Total"} v={money(g.total)} fuerte />
               {g.motivo && <Fila k="Motivo (importe ≠ cuota)" v={g.motivo} />}
             </Seccion>
 

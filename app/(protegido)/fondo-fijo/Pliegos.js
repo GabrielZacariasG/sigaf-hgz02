@@ -11,7 +11,7 @@ import { Mensaje, chico, dos, et, fCorta, iconoBtn, inp, miniBtn, pestana, pill,
 import DetalleGasto from "./DetalleGasto";
 import ReciboPliego from "../../../lib/ReciboPliego";
 
-const VACIO = { folio: "", fecha: "", matricula: "", tc: "", gj: "", calidad: "", folioChofer: "", destino: "", unidad: "", salida: "", llegada: "", salidaDestino: "", regreso: "", importe: "", casetas: "", boletos: "", motivo: "", infarto: "NO", paciente: "", tp01: "", recibido: "", pago: "" };
+const VACIO = { folio: "", fecha: "", matricula: "", tc: "", gj: "", calidad: "", folioChofer: "", destino: "", unidad: "", salida: "", llegada: "", salidaDestino: "", regreso: "", importe: "", casetas: "", boletos: "", anticipo: "", motivo: "", infarto: "NO", paciente: "", tp01: "", recibido: "", pago: "" };
 const NOMBRE_TABLA = { BASE: "personal de base", OPER: "operativo y Estatuto A", PK: "grupo P/K", JG: "grupo J-G" };
 const num = (v) => Number(v) || 0;
 
@@ -62,14 +62,14 @@ export default function Pliegos({ gastos, precarga, comisionados, reembolsos = [
   const nueva = () => { setMsg(null); setItem(null); setEnEdicion(null); setP({ ...VACIO, recibido: hoyLocal() }); setVista("captura"); importeAuto.current = ""; };
   const editar = (g) => {
     setMsg(null); setItem(null); setEnEdicion(g.id); setVista("captura"); importeAuto.current = "";
-    setP({ ...VACIO, folio: g.folio, fecha: g.fecha || "", matricula: g.matricula || "", tc: g.tc || sugerir(g.matricula).tc || "", gj: g.gj || "", calidad: g.calidad || sugerir(g.matricula).calidad || "", folioChofer: g.folio_chofer || "", destino: g.destino || "", unidad: g.unidad || "", salida: g.salida || "", llegada: g.llegada || "", salidaDestino: g.salida_destino || "", regreso: g.regreso || "", importe: String(g.importe ?? ""), casetas: Number(g.casetas) ? String(g.casetas) : "", boletos: Number(g.boletos) ? String(g.boletos) : "", motivo: g.motivo || "", infarto: g.infarto || "NO", paciente: g.paciente || "", tp01: g.tp01 || "", recibido: g.recibido || "", pago: g.fecha_pago || "" });
+    setP({ ...VACIO, folio: g.folio, fecha: g.fecha || "", matricula: g.matricula || "", tc: g.tc || sugerir(g.matricula).tc || "", gj: g.gj || "", calidad: g.calidad || sugerir(g.matricula).calidad || "", folioChofer: g.folio_chofer || "", destino: g.destino || "", unidad: g.unidad || "", salida: g.salida || "", llegada: g.llegada || "", salidaDestino: g.salida_destino || "", regreso: g.regreso || "", importe: String(g.importe ?? ""), casetas: Number(g.casetas) ? String(g.casetas) : "", boletos: Number(g.boletos) ? String(g.boletos) : "", anticipo: Number(g.anticipo) ? String(g.anticipo) : "", motivo: g.motivo || "", infarto: g.infarto || "NO", paciente: g.paciente || "", tp01: g.tp01 || "", recibido: g.recibido || "", pago: g.fecha_pago || "" });
   };
   const guardar = async () => {
     setOcupado(true); setMsg(null);
     const anio = Number(p.fecha.slice(0, 4));
     const fila = {
       clave: claveGasto("PLIEGO", p.folio, anio), tipo: "PLIEGO", folio: p.folio.trim().toUpperCase().split("/")[0], anio, fecha: p.fecha, mes_gasto: mesDeFecha(p.fecha),
-      importe: num(p.importe), casetas: num(p.casetas), boletos: num(p.boletos), total: r.total, cuenta: TIPOS_GASTO.PLIEGO.cuenta, cc: TIPOS_GASTO.PLIEGO.cc,
+      importe: num(p.importe), casetas: num(p.casetas), boletos: num(p.boletos), anticipo: num(p.anticipo), total: r.total, cuenta: TIPOS_GASTO.PLIEGO.cuenta, cc: TIPOS_GASTO.PLIEGO.cc,
       matricula: p.matricula, persona: persona.nombre, turno: r.turno, tc: p.tc, gj: p.gj || null, calidad: p.calidad || null, folio_chofer: p.folioChofer || null, destino: p.destino, unidad: p.unidad || null,
       salida: p.salida, llegada: p.llegada, salida_destino: p.salidaDestino, regreso: p.regreso, cuota: r.cuota, motivo: p.motivo || null, infarto: p.infarto, paciente: p.paciente || null, tp01: p.tp01 || null,
       recibido: p.recibido || null, fecha_pago: p.pago || null, avisos: r.avisos.length || contraRelacion.length ? [...r.avisos.map((a) => a.t), ...contraRelacion] : null, actualizado_at: new Date().toISOString(),
@@ -246,6 +246,7 @@ export default function Pliegos({ gastos, precarga, comisionados, reembolsos = [
               <label><span style={et}>Importe a pagar</span><input style={inp} inputMode="decimal" value={p.importe} onChange={pon("importe")} /></label>
               <label><span style={et}>Casetas</span><input style={inp} inputMode="decimal" value={p.casetas} onChange={pon("casetas")} /></label>
               <label><span style={et}>Boletos de autobús</span><input style={inp} inputMode="decimal" value={p.boletos} onChange={pon("boletos")} /></label>
+              <label><span style={et}>Anticipo (ya entregado)</span><input style={inp} inputMode="decimal" value={p.anticipo} onChange={pon("anticipo")} placeholder="0.00" /></label>
             </div>
             <label><span style={et}>Motivo, si el importe difiere de la cuota</span><input style={inp} value={p.motivo} onChange={pon("motivo")} /></label>
             <div style={rejilla(130)}>
@@ -268,7 +269,8 @@ export default function Pliegos({ gastos, precarga, comisionados, reembolsos = [
                 <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, padding: "3px 0" }}><span style={{ color: "var(--texto-suave)" }}>Importe a pagar</span><strong>{money(Number(p.importe) || 0)}</strong></div>
                 <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, padding: "3px 0" }}><span style={{ color: "var(--texto-suave)" }}>+ Casetas (peaje)</span><strong>{money(Number(p.casetas) || 0)}</strong></div>
                 {Number(p.boletos) > 0 && <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, padding: "3px 0" }}><span style={{ color: "var(--texto-suave)" }}>+ Boletos de autobús</span><strong>{money(Number(p.boletos) || 0)}</strong></div>}
-                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 15, padding: "6px 0 0", marginTop: 4, borderTop: "1px solid var(--borde)" }}><span style={{ fontWeight: 700 }}>Total del pliego</span><strong style={{ fontSize: 17 }}>{money(r.total)}</strong></div>
+                {Number(p.anticipo) > 0 && <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, padding: "3px 0" }}><span style={{ color: "var(--texto-suave)" }}>− Anticipo (ya entregado)</span><strong style={{ color: "#b45309" }}>−{money(Number(p.anticipo) || 0)}</strong></div>}
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 15, padding: "6px 0 0", marginTop: 4, borderTop: "1px solid var(--borde)" }}><span style={{ fontWeight: 700 }}>Total del pliego{Number(p.anticipo) > 0 ? " (neto)" : ""}</span><strong style={{ fontSize: 17 }}>{money(r.total)}</strong></div>
               </div>
             </div>
             <div style={tarjeta}>
