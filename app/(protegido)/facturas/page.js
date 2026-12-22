@@ -80,6 +80,7 @@ export default function FacturasListaPage() {
   const [soloDevSolic, setSoloDevSolic] = useState(false); // devoluciones solicitadas por el servicio
   const [soloEstancadas, setSoloEstancadas] = useState(false);
   const [soloDiscrep, setSoloDiscrep] = useState(false);
+  const [soloSinEsc, setSoloSinEsc] = useState(false);   // control: facturas sin PDF escaneado (menos Compra Emergente)
   const [ocultarCompl, setOcultarCompl] = useState(false);
   const [agrupar, setAgrupar] = useState("none");
   const [verTodo, setVerTodo] = useState(false);   // mostrar la lista completa sin filtro
@@ -158,14 +159,16 @@ export default function FacturasListaPage() {
     let activo = true;
     async function cargar() {
       // Todo por páginas: Supabase corta en 1,000 filas y el historial (3 ejes) ya pasa de eso.
-      const [rFac, a, h] = await Promise.all([
+      const [rFac, a, h, adj] = await Promise.all([
         leerTodo((d, hst) => supabase.from("facturas").select(
           "id, folio_ingreso, folio_proveedor, importe_factura, validacion_ok, cr_contrarecibo, orden_compra, estatus_general, estatus_firmas, estatus_pedido_recepcion, ce_destino, dev_solicitada, dev_solicitada_motivo, dev_solicitada_jefe_id, es_pasivo, periodo_inicio, periodo_fin, contratos ( numero_interno ), proveedores ( razon_social ), capitulos ( nombre ), partidas ( cuenta_prei, cuenta_finat )"
         ).eq("anulada", false).order("id").range(d, hst)),
         leerTodo((d, hst) => supabase.from("alertas_config").select("circuito, estatus, dias_umbral").range(d, hst)),
         leerTodo((d, hst) => supabase.from("factura_estatus_historial").select("factura_id, circuito, estatus, fecha").order("id").range(d, hst)),
+        leerTodo((d, hst) => supabase.from("factura_adjuntos").select("factura_id").range(d, hst)).catch(() => ({ data: [] })),
       ]);
       if (!activo) return;
+      const escSet = new Set((adj?.data || []).map((x) => x.factura_id)); // facturas con PDF escaneado
       if (rFac.error) { setMensaje("No se pudieron cargar las facturas: " + rFac.error.message); setCargando(false); return; }
       if (h.error) setMensaje("Aviso: no se pudo leer todo el historial de estatus (" + h.error.message + "); los días en cada etapa pueden salir incompletos.");
       const todas = rFac.data, rAlertas = a.data, rHist = h.data;
@@ -187,7 +190,7 @@ export default function FacturasListaPage() {
           contrato: f.contratos?.numero_interno || "—", tieneCR: !!String(f.cr_contrarecibo ?? "").trim(),
           devSolic: !!f.dev_solicitada, devSolicMotivo: f.dev_solicitada_motivo || "",
           pp: f.partidas?.cuenta_finat || f.partidas?.cuenta_prei || "—",
-          gen, fir, ped, generaPR, estancada, etapa: etapaDe(f),
+          gen, fir, ped, generaPR, estancada, etapa: etapaDe(f), tieneEscaneo: escSet.has(f.id),
         };
       });
       setFacturas(filas);
@@ -241,6 +244,7 @@ export default function FacturasListaPage() {
       if (soloDevSolic && (!f.devSolic || f.estatus_general === "devuelta_proveedor")) return false;
       if (soloEstancadas && !f.estancada) return false;
       if (soloDiscrep && f.validacion_ok !== false) return false;
+      if (soloSinEsc && (f.capNom === "Compra Emergente" || f.tieneEscaneo)) return false;
       if (ocultarCompl && f.estatus_general === "gasto_reflejado") return false;
       if (pv && !f.prov.toLowerCase().includes(pv)) return false;
       if (ct && !f.contrato.toLowerCase().includes(ct)) return false;
@@ -252,7 +256,7 @@ export default function FacturasListaPage() {
     }).sort((a, b) => (a.estancada !== b.estancada ? (a.estancada ? -1 : 1)
       : (a.estatus_general === "gasto_reflejado") !== (b.estatus_general === "gasto_reflejado") ? (a.estatus_general === "gasto_reflejado" ? 1 : -1)
       : (b.gen.dias ?? -1) - (a.gen.dias ?? -1)));
-  }, [facturas, busqueda, fProv, fContrato, fEstatus, fEtapa, fCapitulo, soloCR, soloDevSolic, soloEstancadas, soloDiscrep, ocultarCompl]);
+  }, [facturas, busqueda, fProv, fContrato, fEstatus, fEtapa, fCapitulo, soloCR, soloDevSolic, soloEstancadas, soloDiscrep, soloSinEsc, ocultarCompl]);
 
   // Agrupación
   const grupos = useMemo(() => {
@@ -263,10 +267,11 @@ export default function FacturasListaPage() {
     return Object.entries(g).sort((a, b) => b[1].filas.length - a[1].filas.length);
   }, [filtradas, agrupar]);
 
-  const hayFiltro = fEstatus || fEtapa || fCapitulo || busqueda || fProv || fContrato || soloCR || soloDevSolic || soloEstancadas || soloDiscrep || ocultarCompl;
+  const hayFiltro = fEstatus || fEtapa || fCapitulo || busqueda || fProv || fContrato || soloCR || soloDevSolic || soloEstancadas || soloDiscrep || soloSinEsc || ocultarCompl;
   // La lista solo aparece cuando el usuario entra a algo (etapa/capítulo/estatus/búsqueda/chip) o pide ver todo.
   const mostrarLista = hayFiltro || verTodo;
   const montoFiltrado = useMemo(() => filtradas.reduce((s, f) => s + (Number(f.importe_factura) || 0), 0), [filtradas]);
+  const sinEscCount = useMemo(() => facturas.filter((f) => f.capNom !== "Compra Emergente" && !f.tieneEscaneo).length, [facturas]);
   const seleccionadas = useMemo(() => filtradas.filter((f) => sel[f.id]), [filtradas, sel]);
   const toggleSel = (id) => setSel((p) => ({ ...p, [id]: !p[id] }));
 
@@ -900,7 +905,7 @@ export default function FacturasListaPage() {
                 <td style={{ ...td, textAlign: "center" }}><input type="checkbox" checked={!!sel[f.id]} onChange={() => toggleSel(f.id)} /></td>
                 <td style={td}>
                   <Link href={`/facturas/${f.id}`} style={{ color: "var(--verde)", fontWeight: 600 }}>{f.folio_proveedor || "(sin folio)"}</Link>
-                  <div style={{ fontSize: 12, color: "var(--texto-suave)" }}>{f.folio_ingreso}{f.tieneCR ? <span style={{ color: "var(--verde-oscuro)" }}> · CR {formatCR(f.cr_contrarecibo)}</span> : ""}</div>
+                  <div style={{ fontSize: 12, color: "var(--texto-suave)" }}>{f.folio_ingreso}{f.tieneEscaneo ? <span title="Tiene factura escaneada"> · 📎</span> : ""}{f.tieneCR ? <span style={{ color: "var(--verde-oscuro)" }}> · CR {formatCR(f.cr_contrarecibo)}</span> : ""}</div>
                 </td>
                 <td style={{ ...td, maxWidth: 190, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.prov}</td>
                 <td style={{ ...td, fontSize: 12, color: "var(--texto-suave)", maxWidth: 150, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.contrato}<div>{f.capNom}</div></td>
@@ -964,6 +969,7 @@ export default function FacturasListaPage() {
         <button style={filtroChip(soloEstancadas)} onClick={() => setSoloEstancadas((v) => !v)}>⚠️ Estancadas ({resumen.estancadas})</button>
         <button style={filtroChip(soloCR)} onClick={() => setSoloCR((v) => !v)}>Con contrarecibo ({resumen.conCR})</button>
         <button style={filtroChip(soloDiscrep)} onClick={() => setSoloDiscrep((v) => !v)}>Con discrepancia ✗</button>
+        <button style={filtroChip(soloSinEsc)} onClick={() => setSoloSinEsc((v) => !v)} title="Facturas sin su PDF escaneado (no incluye Compra Emergente)">📎 Sin escaneo ({sinEscCount})</button>
         {resumen.devSolic > 0 && (
           <button style={{ ...filtroChip(soloDevSolic), borderColor: "var(--ambar)", color: soloDevSolic ? "#fff" : "var(--ambar)", background: soloDevSolic ? "var(--ambar)" : "transparent", fontWeight: 700 }}
             onClick={() => setSoloDevSolic((v) => !v)}>↩ Devoluciones solicitadas por el servicio ({resumen.devSolic})</button>
