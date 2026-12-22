@@ -16,6 +16,7 @@ import { leerTodo } from "../../../lib/paginar";
 import { liberarFoliosDeFactura } from "../../../lib/subrogadosCarga";
 import { liberarFoliosTrasladoDeFactura } from "../../../lib/trasladosCarga";
 import { formatCR } from "../../../lib/formatoCR";
+import { EJERCICIO_ESCANEO_DESDE } from "../../../lib/ejercicio";
 import ResumenServicios from "./ResumenServicios";
 
 // Estatus generales desde los que una factura puede salir a pago con oficio EP.
@@ -161,7 +162,7 @@ export default function FacturasListaPage() {
       // Todo por páginas: Supabase corta en 1,000 filas y el historial (3 ejes) ya pasa de eso.
       const [rFac, a, h, adj] = await Promise.all([
         leerTodo((d, hst) => supabase.from("facturas").select(
-          "id, folio_ingreso, folio_proveedor, importe_factura, validacion_ok, cr_contrarecibo, orden_compra, estatus_general, estatus_firmas, estatus_pedido_recepcion, ce_destino, dev_solicitada, dev_solicitada_motivo, dev_solicitada_jefe_id, es_pasivo, periodo_inicio, periodo_fin, contratos ( numero_interno ), proveedores ( razon_social ), capitulos ( nombre ), partidas ( cuenta_prei, cuenta_finat )"
+          "id, created_at, folio_ingreso, folio_proveedor, importe_factura, validacion_ok, cr_contrarecibo, orden_compra, estatus_general, estatus_firmas, estatus_pedido_recepcion, ce_destino, dev_solicitada, dev_solicitada_motivo, dev_solicitada_jefe_id, es_pasivo, periodo_inicio, periodo_fin, contratos ( numero_interno ), proveedores ( razon_social ), capitulos ( nombre ), partidas ( cuenta_prei, cuenta_finat )"
         ).eq("anulada", false).order("id").range(d, hst)),
         leerTodo((d, hst) => supabase.from("alertas_config").select("circuito, estatus, dias_umbral").range(d, hst)),
         leerTodo((d, hst) => supabase.from("factura_estatus_historial").select("factura_id, circuito, estatus, fecha").order("id").range(d, hst)),
@@ -191,6 +192,8 @@ export default function FacturasListaPage() {
           devSolic: !!f.dev_solicitada, devSolicMotivo: f.dev_solicitada_motivo || "",
           pp: f.partidas?.cuenta_finat || f.partidas?.cuenta_prei || "—",
           gen, fir, ped, generaPR, estancada, etapa: etapaDe(f), tieneEscaneo: escSet.has(f.id),
+          // El escaneo aplica desde el ejercicio 2027 (por fecha de captura) y no en Compra Emergente.
+          aplicaEsc: (f.capitulos?.nombre !== "Compra Emergente") && Number(String(f.created_at || "").slice(0, 4)) >= EJERCICIO_ESCANEO_DESDE,
         };
       });
       setFacturas(filas);
@@ -244,7 +247,7 @@ export default function FacturasListaPage() {
       if (soloDevSolic && (!f.devSolic || f.estatus_general === "devuelta_proveedor")) return false;
       if (soloEstancadas && !f.estancada) return false;
       if (soloDiscrep && f.validacion_ok !== false) return false;
-      if (soloSinEsc && (f.capNom === "Compra Emergente" || f.tieneEscaneo)) return false;
+      if (soloSinEsc && (!f.aplicaEsc || f.tieneEscaneo)) return false;
       if (ocultarCompl && f.estatus_general === "gasto_reflejado") return false;
       if (pv && !f.prov.toLowerCase().includes(pv)) return false;
       if (ct && !f.contrato.toLowerCase().includes(ct)) return false;
@@ -271,7 +274,8 @@ export default function FacturasListaPage() {
   // La lista solo aparece cuando el usuario entra a algo (etapa/capítulo/estatus/búsqueda/chip) o pide ver todo.
   const mostrarLista = hayFiltro || verTodo;
   const montoFiltrado = useMemo(() => filtradas.reduce((s, f) => s + (Number(f.importe_factura) || 0), 0), [filtradas]);
-  const sinEscCount = useMemo(() => facturas.filter((f) => f.capNom !== "Compra Emergente" && !f.tieneEscaneo).length, [facturas]);
+  const sinEscCount = useMemo(() => facturas.filter((f) => f.aplicaEsc && !f.tieneEscaneo).length, [facturas]);
+  const hayEscaneables = useMemo(() => facturas.some((f) => f.aplicaEsc), [facturas]); // ¿ya hay facturas del ejercicio con escaneo? (2027+)
   const seleccionadas = useMemo(() => filtradas.filter((f) => sel[f.id]), [filtradas, sel]);
   const toggleSel = (id) => setSel((p) => ({ ...p, [id]: !p[id] }));
 
@@ -969,7 +973,7 @@ export default function FacturasListaPage() {
         <button style={filtroChip(soloEstancadas)} onClick={() => setSoloEstancadas((v) => !v)}>⚠️ Estancadas ({resumen.estancadas})</button>
         <button style={filtroChip(soloCR)} onClick={() => setSoloCR((v) => !v)}>Con contrarecibo ({resumen.conCR})</button>
         <button style={filtroChip(soloDiscrep)} onClick={() => setSoloDiscrep((v) => !v)}>Con discrepancia ✗</button>
-        <button style={filtroChip(soloSinEsc)} onClick={() => setSoloSinEsc((v) => !v)} title="Facturas sin su PDF escaneado (no incluye Compra Emergente)">📎 Sin escaneo ({sinEscCount})</button>
+        {hayEscaneables && <button style={filtroChip(soloSinEsc)} onClick={() => setSoloSinEsc((v) => !v)} title="Facturas del ejercicio 2027+ sin su PDF escaneado (no incluye Compra Emergente)">📎 Sin escaneo ({sinEscCount})</button>}
         {resumen.devSolic > 0 && (
           <button style={{ ...filtroChip(soloDevSolic), borderColor: "var(--ambar)", color: soloDevSolic ? "#fff" : "var(--ambar)", background: soloDevSolic ? "var(--ambar)" : "transparent", fontWeight: 700 }}
             onClick={() => setSoloDevSolic((v) => !v)}>↩ Devoluciones solicitadas por el servicio ({resumen.devSolic})</button>
