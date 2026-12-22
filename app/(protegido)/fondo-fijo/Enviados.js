@@ -23,7 +23,10 @@ export default function Enviados({ gastos, reembolsos, recargar }) {
   const archivoEsc = useRef(null);                  // input de archivo (escaneo)
   const targetEsc = useRef(null);                   // reembolso al que se le adjunta
   const compsDe = (r) => gastos.filter((g) => g.reembolso_id === r.id && !g.anulado);
-  useEffect(() => { leerTodo(() => supabase.from("comprobantes_ooad").select("cbte, factura_txt, importe, estado_entrada, estado_pago, fecha_prog_pago, fecha_emision").ilike("no_proveedor", "%49051").order("cbte").order("linea")).then(setComps).catch((e) => setMsg({ error: true, t: e.message })); }, []);
+  // Comprobantes del fondo fijo: no_proveedor es exactamente "49051". Se usa eq (no ilike '%49051'),
+  // para que aproveche el índice idx_comprob_ooad_prov; con el comodín inicial escaneaba toda la tabla
+  // y se pasaba del statement timeout ("canceling statement due to statement timeout").
+  useEffect(() => { leerTodo(() => supabase.from("comprobantes_ooad").select("cbte, factura_txt, importe, estado_entrada, estado_pago, fecha_prog_pago, fecha_emision").eq("no_proveedor", "49051").order("cbte").order("linea")).then(setComps).catch((e) => setMsg({ error: true, t: e.message })); }, []);
   const ligas = useMemo(() => ligarComprobantes(reembolsos, comps), [reembolsos, comps]);
   // Auto-guardado al cargar los reportes: guarda el CR, el estado de pago y su fecha.
   //  · CR: solo cuando el cruce es limpio (por número de solicitud y sin diferencias de importe);
