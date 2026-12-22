@@ -25,6 +25,7 @@ export default function Pliegos({ gastos, precarga, comisionados, reembolsos = [
   const [ocupado, setOcupado] = useState(false);
   const [verDetalle, setVerDetalle] = useState(null);
   const [sel, setSel] = useState({});        // selección en la bandeja para armar reembolso
+  const [filtroPago, setFiltroPago] = useState("todos"); // todos | pagado | pendiente
   const [reciboDe, setReciboDe] = useState(null); // pliego cuyo recibo se está viendo
   const archivo = useRef(null);
   const pliegos = useMemo(() => gastos.filter((g) => g.tipo === "PLIEGO" && !g.anulado), [gastos]);
@@ -125,8 +126,19 @@ export default function Pliegos({ gastos, precarga, comisionados, reembolsos = [
     } catch (err) { setMsg({ error: true, t: err.message }); }
     setOcupado(false);
   };
-  const lista = useMemo(() => { const k = busca.trim().toUpperCase(); return (k ? pliegos.filter((g) => `${g.folio} ${g.persona} ${g.matricula} ${g.destino}`.toUpperCase().includes(k)) : pliegos).slice(0, 60); }, [pliegos, busca]);
+  const nPagados = useMemo(() => pliegos.filter((g) => g.fecha_pago).length, [pliegos]);
+  const nPendientes = pliegos.length - nPagados;
+  const lista = useMemo(() => {
+    const k = busca.trim().toUpperCase();
+    let arr = pliegos;
+    if (filtroPago === "pagado") arr = arr.filter((g) => g.fecha_pago);
+    else if (filtroPago === "pendiente") arr = arr.filter((g) => !g.fecha_pago);
+    if (k) arr = arr.filter((g) => `${g.folio} ${g.persona} ${g.matricula} ${g.destino}`.toUpperCase().includes(k));
+    return arr.slice(0, 60);
+  }, [pliegos, busca, filtroPago]);
   const selCount = Object.values(sel).filter(Boolean).length;
+  // Suma en vivo del total de los pliegos seleccionados (en toda la bandeja, no solo lo visible).
+  const selTotal = useMemo(() => pliegos.reduce((s, g) => (sel[g.id] ? s + num(g.total) : s), 0), [pliegos, sel]);
   const ok = !r.avisos.length && !contraRelacion.length;
   return (
     <div>
@@ -163,10 +175,15 @@ export default function Pliegos({ gastos, precarga, comisionados, reembolsos = [
         <div style={{ ...tarjeta, overflowX: "auto" }}>
           <div style={{ fontSize: 12.5, color: "var(--texto-suave)", marginBottom: 8 }}>Pliegos capturados. Cuando le pagues al operador, dale <strong>Marcar pagado</strong> y podrás <strong>descargar su recibo</strong>. Palomea los que quieras y arma su reembolso.</div>
           <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 8 }}>
-            <input style={{ ...inp, maxWidth: 300 }} placeholder="Buscar folio, persona o destino" value={busca} onChange={(e) => setBusca(e.target.value)} />
-            <button className="boton secundario" style={{ padding: "6px 10px", fontSize: 13 }} onClick={() => setSel(Object.fromEntries(lista.filter((g) => !g.reembolso_id).map((g) => [g.id, true])))}>Palomear todos</button>
+            <input style={{ ...inp, maxWidth: 260 }} placeholder="Buscar folio, persona o destino" value={busca} onChange={(e) => setBusca(e.target.value)} />
+            <div style={{ display: "inline-flex", border: "1px solid var(--borde)", borderRadius: 8, overflow: "hidden" }}>
+              {[["todos", "Todos", pliegos.length], ["pendiente", "Pendientes", nPendientes], ["pagado", "Pagados", nPagados]].map(([k, t, n], i) => (
+                <button key={k} onClick={() => setFiltroPago(k)} style={{ padding: "6px 11px", fontSize: 13, cursor: "pointer", border: "none", borderLeft: i ? "1px solid var(--borde)" : "none", background: filtroPago === k ? "var(--verde)" : "var(--blanco)", color: filtroPago === k ? "#fff" : "var(--texto)", fontWeight: filtroPago === k ? 700 : 400 }}>{t} ({n})</button>
+              ))}
+            </div>
+            <button className="boton secundario" style={{ padding: "6px 10px", fontSize: 13 }} onClick={() => setSel((s) => ({ ...s, ...Object.fromEntries(lista.filter((g) => !g.reembolso_id).map((g) => [g.id, true])) }))}>Palomear todos</button>
             {selCount > 0 && <button className="boton secundario" style={{ padding: "6px 10px", fontSize: 13 }} onClick={() => setSel({})}>Limpiar</button>}
-            <button className="boton" style={{ marginLeft: "auto", opacity: selCount ? 1 : 0.5 }} disabled={!selCount} onClick={irAReembolso}>Armar reembolso con estos ({selCount})</button>
+            <button className="boton" style={{ marginLeft: "auto", opacity: selCount ? 1 : 0.5 }} disabled={!selCount} onClick={irAReembolso}>Armar reembolso con estos ({selCount}){selCount ? ` · ${money(selTotal)}` : ""}</button>
           </div>
           <table className="ff-bandeja" style={{ width: "100%", borderCollapse: "collapse" }}>
             <thead>
