@@ -909,7 +909,7 @@ export default function FacturasListaPage() {
                 <td style={{ ...td, textAlign: "center" }}><input type="checkbox" checked={!!sel[f.id]} onChange={() => toggleSel(f.id)} /></td>
                 <td style={td}>
                   <Link href={`/facturas/${f.id}`} style={{ color: "var(--verde)", fontWeight: 600 }}>{f.folio_proveedor || "(sin folio)"}</Link>
-                  <div style={{ fontSize: 12, color: "var(--texto-suave)" }}>{f.folio_ingreso}{f.tieneEscaneo ? <span title="Tiene factura escaneada"> · 📎</span> : ""}{f.tieneCR ? <span style={{ color: "var(--verde-oscuro)" }}> · CR {formatCR(f.cr_contrarecibo)}</span> : ""}</div>
+                  <div style={{ fontSize: 12, color: "var(--texto-suave)" }}>{f.folio_ingreso}{f.tieneEscaneo ? <span title="Tiene el vínculo de la factura escaneada"> · 📎</span> : ""}{f.tieneCR ? <span style={{ color: "var(--verde-oscuro)" }}> · CR {formatCR(f.cr_contrarecibo)}</span> : ""}</div>
                 </td>
                 <td style={{ ...td, maxWidth: 190, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.prov}</td>
                 <td style={{ ...td, fontSize: 12, color: "var(--texto-suave)", maxWidth: 150, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.contrato}<div>{f.capNom}</div></td>
@@ -973,7 +973,7 @@ export default function FacturasListaPage() {
         <button style={filtroChip(soloEstancadas)} onClick={() => setSoloEstancadas((v) => !v)}>⚠️ Estancadas ({resumen.estancadas})</button>
         <button style={filtroChip(soloCR)} onClick={() => setSoloCR((v) => !v)}>Con contrarecibo ({resumen.conCR})</button>
         <button style={filtroChip(soloDiscrep)} onClick={() => setSoloDiscrep((v) => !v)}>Con discrepancia ✗</button>
-        {hayEscaneables && <button style={filtroChip(soloSinEsc)} onClick={() => setSoloSinEsc((v) => !v)} title="Facturas del ejercicio 2027+ sin su PDF escaneado (no incluye Compra Emergente)">📎 Sin escaneo ({sinEscCount})</button>}
+        {hayEscaneables && <button style={filtroChip(soloSinEsc)} onClick={() => setSoloSinEsc((v) => !v)} title="Facturas del ejercicio 2027+ sin el vínculo de la factura escaneada (no incluye Compra Emergente)">📎 Sin vínculo ({sinEscCount})</button>}
         {resumen.devSolic > 0 && (
           <button style={{ ...filtroChip(soloDevSolic), borderColor: "var(--ambar)", color: soloDevSolic ? "#fff" : "var(--ambar)", background: soloDevSolic ? "var(--ambar)" : "transparent", fontWeight: 700 }}
             onClick={() => setSoloDevSolic((v) => !v)}>↩ Devoluciones solicitadas por el servicio ({resumen.devSolic})</button>

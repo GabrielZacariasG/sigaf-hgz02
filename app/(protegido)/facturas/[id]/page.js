@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { supabase } from "../../../../lib/supabaseClient";
@@ -155,11 +155,11 @@ export default function FacturaEstatusPage() {
   const [mensaje, setMensaje] = useState("");
   const [rol, setRol] = useState(null);              // rol del usuario (para permiso de eliminar)
   const [eliminando, setEliminando] = useState(false);
-  // Escaneo (PDF) de la factura (tabla factura_adjuntos + bucket 'facturas')
-  const [adjunto, setAdjunto] = useState(null);      // { path, nombre, subido_at } o null
-  const [subiendoAdj, setSubiendoAdj] = useState(false);
-  const [verAdj, setVerAdj] = useState(null);        // { url, nombre }
-  const archivoAdj = useRef(null);
+  // Escaneo de la factura por vínculo de OneDrive/SharePoint (tabla factura_adjuntos.url)
+  const [adjunto, setAdjunto] = useState(null);      // { url, nombre, subido_at } o null
+  const [editLink, setEditLink] = useState(false);   // mostrar el campo para pegar/cambiar el vínculo
+  const [linkInput, setLinkInput] = useState("");    // texto del vínculo que se está pegando
+  const [guardandoLink, setGuardandoLink] = useState(false);
 
   // Resolución de devolución
   const [accionDev, setAccionDev] = useState(null); // null | 'refactura'
@@ -239,8 +239,8 @@ export default function FacturaEstatusPage() {
     }
     setFactura(rFac.data);
     setHistorial(rHist.data || []);
-    // Escaneo adjunto de la factura (si la tabla aún no existe, queda en null sin romper)
-    supabase.from("factura_adjuntos").select("path, nombre, subido_at").eq("factura_id", facturaId).maybeSingle().then(({ data }) => setAdjunto(data || null)).catch(() => setAdjunto(null));
+    // Vínculo de la factura escaneada (si la tabla/columna aún no existe, queda en null sin romper)
+    supabase.from("factura_adjuntos").select("url, nombre, subido_at").eq("factura_id", facturaId).maybeSingle().then(({ data }) => setAdjunto(data || null)).catch(() => setAdjunto(null));
     // Semáforo de dictamen (solo facturas sin pagar con contrato); no detiene la pantalla
     if (rFac.data.contrato_id && rFac.data.estatus_general !== "gasto_reflejado" && !rFac.data.anulada)
       cargarContrato(rFac.data.contrato_id).then((d) => setSemDic(semaforoDe(d))).catch(() => setSemDic(null));
@@ -435,36 +435,28 @@ export default function FacturaEstatusPage() {
     await cargar();
   }
 
-  // ---- Escaneo (PDF) de la factura: subir, ver, quitar ----
-  const subirAdjunto = async (e) => {
-    const file = e.target.files?.[0]; e.target.value = "";
-    if (!file) return;
-    setSubiendoAdj(true); setMensaje("");
+  // ---- Escaneo de la factura por vínculo de OneDrive/SharePoint: guardar, abrir, quitar ----
+  // El archivo vive en OneDrive del IMSS; SIGAF guarda nada más la liga (no llena el almacenamiento).
+  const guardarLink = async () => {
+    const url = linkInput.trim();
+    if (!/^https?:\/\//i.test(url)) { setMensaje("Pega un vínculo válido (debe empezar con http:// o https://)."); return; }
+    setGuardandoLink(true); setMensaje("");
     try {
-      const ext = (file.name.split(".").pop() || "pdf").toLowerCase();
-      const path = `${facturaId}/${Date.now()}.${ext}`;
-      if (adjunto?.path) await supabase.storage.from("facturas").remove([adjunto.path]);
-      const { error: eUp } = await supabase.storage.from("facturas").upload(path, file, { upsert: true, contentType: file.type || undefined });
-      if (eUp) throw new Error(/bucket|not found/i.test(eUp.message) ? "Falta crear el almacenamiento: corre la migración 103." : eUp.message);
-      const { error: eU } = await supabase.from("factura_adjuntos").upsert({ factura_id: facturaId, path, nombre: file.name, subido_at: new Date().toISOString() }, { onConflict: "factura_id" });
-      if (eU) throw new Error(/factura_adjuntos|does not exist|relation/i.test(eU.message) ? "Falta la tabla del escaneo: corre la migración 103." : eU.message);
-      setAdjunto({ path, nombre: file.name, subido_at: new Date().toISOString() });
-    } catch (err) { setMensaje("No se pudo adjuntar el PDF: " + err.message); }
-    finally { setSubiendoAdj(false); }
+      const nuevo = { factura_id: facturaId, url, nombre: null, subido_at: new Date().toISOString() };
+      const { error } = await supabase.from("factura_adjuntos").upsert(nuevo, { onConflict: "factura_id" });
+      if (error) throw new Error(/factura_adjuntos|url|does not exist|relation|column/i.test(error.message) ? "Falta preparar la base: corre las migraciones 103 y 104." : error.message);
+      setAdjunto({ url, nombre: null, subido_at: nuevo.subido_at });
+      setEditLink(false); setLinkInput("");
+    } catch (err) { setMensaje("No se pudo guardar el vínculo: " + err.message); }
+    finally { setGuardandoLink(false); }
   };
-  const verAdjunto = async () => {
+  const abrirLink = () => { if (adjunto?.url) window.open(adjunto.url, "_blank", "noopener,noreferrer"); };
+  const quitarLink = async () => {
+    if (!window.confirm("¿Quitar el vínculo de la factura escaneada? (El archivo en OneDrive no se borra.)")) return;
     setMensaje("");
-    const { data, error } = await supabase.storage.from("facturas").createSignedUrl(adjunto.path, 3600);
-    if (error) { setMensaje("No se pudo abrir el PDF: " + error.message); return; }
-    setVerAdj({ url: data.signedUrl, nombre: adjunto.nombre || "documento" });
-  };
-  const quitarAdjunto = async () => {
-    if (!window.confirm("¿Quitar el PDF escaneado de esta factura?")) return;
-    setMensaje("");
-    if (adjunto?.path) await supabase.storage.from("facturas").remove([adjunto.path]);
     const { error } = await supabase.from("factura_adjuntos").delete().eq("factura_id", facturaId);
     if (error) { setMensaje("No se pudo quitar: " + error.message); return; }
-    setAdjunto(null);
+    setAdjunto(null); setEditLink(false); setLinkInput("");
   };
 
   if (cargando) return <p style={{ padding: 8 }}>Cargando…</p>;
@@ -588,31 +580,45 @@ export default function FacturaEstatusPage() {
         <div style={{ gridColumn: "1 / -1" }}><Link href={`/facturas/${factura.id}/detalle`}>Ver / capturar detalle de servicios →</Link></div>
       </div>
 
-      {/* Factura escaneada (PDF) — desde el ejercicio 2027, menos Compra Emergente */}
+      {/* Factura escaneada (vínculo de OneDrive) — desde el ejercicio 2027, menos Compra Emergente */}
       {aplicaEscaneo && (
         <div style={{ background: "var(--blanco)", border: "1px solid var(--borde)", borderRadius: 10, padding: "14px 16px", margin: "12px 0" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
             <h2 style={{ fontSize: 15, margin: 0 }}>📄 Factura escaneada</h2>
             <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-              {adjunto ? (
+              {adjunto && !editLink ? (
                 <>
-                  <button className="boton secundario" style={{ fontSize: 13, borderColor: "var(--verde)", color: "var(--verde-oscuro)" }} onClick={verAdjunto}>📄 Ver PDF</button>
-                  {puedeEditar && <button className="boton secundario" style={{ fontSize: 13 }} disabled={subiendoAdj} onClick={() => archivoAdj.current?.click()}>{subiendoAdj ? "…" : "Reemplazar"}</button>}
-                  {puedeEditar && <button className="boton secundario" style={{ fontSize: 13, color: "var(--rojo)" }} onClick={quitarAdjunto}>Quitar</button>}
+                  <button className="boton secundario" style={{ fontSize: 13, borderColor: "var(--verde)", color: "var(--verde-oscuro)" }} onClick={abrirLink}>📄 Ver factura ↗</button>
+                  {puedeEditar && <button className="boton secundario" style={{ fontSize: 13 }} onClick={() => { setLinkInput(adjunto.url || ""); setEditLink(true); }}>Cambiar</button>}
+                  {puedeEditar && <button className="boton secundario" style={{ fontSize: 13, color: "var(--rojo)" }} onClick={quitarLink}>Quitar</button>}
                 </>
-              ) : puedeEditar ? (
-                <button className="boton" style={{ fontSize: 13 }} disabled={subiendoAdj} onClick={() => archivoAdj.current?.click()}>{subiendoAdj ? "Subiendo…" : "📎 Adjuntar PDF"}</button>
-              ) : (
-                <span style={{ fontSize: 13, color: "var(--texto-suave)" }}>Sin escaneo</span>
-              )}
+              ) : !puedeEditar && !adjunto ? (
+                <span style={{ fontSize: 13, color: "var(--texto-suave)" }}>Sin vínculo</span>
+              ) : null}
             </div>
           </div>
-          <div style={{ fontSize: 12.5, color: "var(--texto-suave)", marginTop: 6 }}>
-            {adjunto
-              ? <>{adjunto.nombre}{adjunto.subido_at ? ` · ${new Date(adjunto.subido_at).toLocaleDateString("es-MX")}` : ""}</>
-              : "Adjunta aquí el PDF escaneado de la factura para consultarlo después en SIGAF."}
-          </div>
-          <input ref={archivoAdj} type="file" accept="application/pdf,image/*" style={{ display: "none" }} onChange={subirAdjunto} />
+          {puedeEditar && (!adjunto || editLink) ? (
+            <div style={{ marginTop: 8 }}>
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+                <input
+                  value={linkInput}
+                  onChange={(e) => setLinkInput(e.target.value)}
+                  placeholder="Pega aquí el vínculo de OneDrive de la factura"
+                  style={{ flex: 1, minWidth: 240, padding: "8px 10px", border: "1px solid var(--borde)", borderRadius: 8, fontSize: 13 }}
+                  onKeyDown={(e) => { if (e.key === "Enter") guardarLink(); }}
+                />
+                <button className="boton" style={{ fontSize: 13 }} disabled={guardandoLink || !linkInput.trim()} onClick={guardarLink}>{guardandoLink ? "Guardando…" : "Guardar vínculo"}</button>
+                {editLink && <button className="boton secundario" style={{ fontSize: 13 }} onClick={() => { setEditLink(false); setLinkInput(""); }}>Cancelar</button>}
+              </div>
+              <div style={{ fontSize: 12, color: "var(--texto-suave)", marginTop: 6 }}>
+                Sube el PDF a OneDrive, dale <strong>“Copiar vínculo”</strong> y pégalo aquí. El archivo se queda en OneDrive del IMSS; SIGAF solo guarda la liga para consultarla.
+              </div>
+            </div>
+          ) : adjunto ? (
+            <div style={{ fontSize: 12.5, color: "var(--texto-suave)", marginTop: 6, wordBreak: "break-all" }}>
+              🔗 {adjunto.url}{adjunto.subido_at ? ` · ${new Date(adjunto.subido_at).toLocaleDateString("es-MX")}` : ""}
+            </div>
+          ) : null}
         </div>
       )}
 
@@ -845,20 +851,6 @@ export default function FacturaEstatusPage() {
         {mensaje && <p style={{ fontSize: 13, color: "var(--rojo)", marginTop: 10 }}>{mensaje}</p>}
       </div>
 
-      {/* Visor del escaneo de la factura dentro de SIGAF */}
-      {verAdj && (
-        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.5)", zIndex: 1000, display: "flex", flexDirection: "column", padding: 16 }} onClick={(e) => { if (e.target === e.currentTarget) setVerAdj(null); }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 12, background: "var(--blanco)", borderRadius: "10px 10px 0 0", padding: "10px 14px" }}>
-            <div style={{ display: "flex", flexDirection: "column", minWidth: 0, flex: 1 }}>
-              <span style={{ fontSize: 11, color: "var(--texto-suave)", textTransform: "uppercase", letterSpacing: ".04em" }}>Factura escaneada · {factura.folio_ingreso}</span>
-              <span style={{ fontSize: 14, fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{verAdj.nombre}</span>
-            </div>
-            <a className="boton secundario" href={verAdj.url} target="_blank" rel="noreferrer" style={{ textDecoration: "none" }}>Abrir en pestaña ↗</a>
-            <button className="boton" onClick={() => setVerAdj(null)}>Cerrar</button>
-          </div>
-          <iframe title="Factura escaneada" src={verAdj.url} style={{ flex: 1, width: "100%", border: "none", borderRadius: "0 0 10px 10px", background: "#fff" }} />
-        </div>
-      )}
     </div>
   );
 }
