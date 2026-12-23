@@ -8,6 +8,7 @@ import { LABEL_GENERAL, LABEL_FIRMAS, LABEL_PEDIDO } from "../../../../lib/estat
 import { leerTodo } from "../../../../lib/paginar";
 import { formatCR } from "../../../../lib/formatoCR";
 import { EJERCICIO_ACTUAL } from "../../../../lib/ejercicio";
+import { baseUnidad } from "../../../../lib/contratos";
 
 const money = (n) =>
   (Number(n) || 0).toLocaleString("es-MX", { style: "currency", currency: "MXN" });
@@ -46,7 +47,7 @@ export default function DetalleCuentaPage() {
         ).eq("partida_id", id).eq("anulada", false).neq("estatus_general", "devuelta_proveedor").order("id").range(d, h)),
         cuenta ? supabase.from("disponibilidad_presupuestal").select("*").eq("cuenta_prei", cuenta).eq("periodo", String(EJERCICIO_ACTUAL)).maybeSingle() : Promise.resolve({ data: null }),
         supabase.from("ajustes_devengo").select("importe, contratos!inner(partida_id)").eq("contratos.partida_id", id),
-        supabase.from("contratos").select("numero_interno, vigencia_inicio, vigencia_fin, monto_maximo, proveedores ( razon_social )").eq("partida_id", id),
+        supabase.from("contratos").select("numero_interno, vigencia_inicio, vigencia_fin, monto_maximo, importe_asignado_unidad, proveedores ( razon_social )").eq("partida_id", id),
       ]);
 
       if (rF.error) { setError("No se pudieron leer las facturas: " + rF.error.message); setCargando(false); return; }
@@ -71,12 +72,14 @@ export default function DetalleCuentaPage() {
   const finat = disp ? Number(disp.gasto || 0) : null;
   const enTramite = gastoTotal - reflejado;
 
-  // Desglose por contrato: base = catálogo de contratos (trae monto máximo), + gasto de facturas.
+  // Desglose por contrato: base = importe asignado a la unidad si está capturado; si no, el monto máximo
+  // del contrato (misma regla que Contratos/Reportes, vía baseUnidad). + gasto de facturas.
   const porContrato = {};
   for (const c of contratosCat) {
+    const techo = baseUnidad(c);
     porContrato[c.numero_interno] = {
       num: c.numero_interno, vig_ini: c.vigencia_inicio, vig_fin: c.vigencia_fin,
-      proveedor: c.proveedores?.razon_social || "", maximo: c.monto_maximo != null ? Number(c.monto_maximo) : null,
+      proveedor: c.proveedores?.razon_social || "", maximo: techo > 0 ? techo : null,
       n: 0, gasto: 0, reflejado: 0,
     };
   }
@@ -124,11 +127,11 @@ export default function DetalleCuentaPage() {
         {esIntegrales ? (
           <div style={card}><div style={{ fontSize: 12, color: "var(--texto-suave)" }}>Presupuesto {EJERCICIO_ACTUAL}</div><div style={{ fontSize: 21, fontWeight: 700 }}>{disp ? money(disp.presupuesto) : "—"}</div>{disp && <div style={{ fontSize: 11, color: "var(--texto-suave)", marginTop: 4 }}>Disponible: {money(disp.disponible)}</div>}</div>
         ) : (
-          <div style={card}><div style={{ fontSize: 12, color: "var(--texto-suave)" }}>Comprometido (contratos)</div><div style={{ fontSize: 21, fontWeight: 700 }}>{comprometido > 0 ? money(comprometido) : "—"}</div><div style={{ fontSize: 11, color: "var(--texto-suave)", marginTop: 4 }}>Σ monto máximo de {contratos.length} contrato(s)</div></div>
+          <div style={card}><div style={{ fontSize: 12, color: "var(--texto-suave)" }}>Comprometido (contratos)</div><div style={{ fontSize: 21, fontWeight: 700 }}>{comprometido > 0 ? money(comprometido) : "—"}</div><div style={{ fontSize: 11, color: "var(--texto-suave)", marginTop: 4 }}>Σ asignado a la unidad (o máximo) de {contratos.length} contrato(s)</div></div>
         )}
         <div style={card}><div style={{ fontSize: 12, color: "var(--texto-suave)" }}>Gasto total (con devengo)</div><div style={{ fontSize: 21, fontWeight: 700 }}>{money(gastoTotal)}</div><div style={{ fontSize: 11, color: "var(--texto-suave)", marginTop: 4 }}>{facturas.length} facturas + devengo</div></div>
         {!esIntegrales && (
-          <div style={card}><div style={{ fontSize: 12, color: "var(--texto-suave)" }}>Saldo de contratos</div><div style={{ fontSize: 21, fontWeight: 700, color: saldoContratos < 0 ? "var(--rojo)" : "var(--verde)" }}>{comprometido > 0 ? money(saldoContratos) : "—"}</div><div style={{ fontSize: 11, color: "var(--texto-suave)", marginTop: 4 }}>máximo − gasto</div></div>
+          <div style={card}><div style={{ fontSize: 12, color: "var(--texto-suave)" }}>Saldo de contratos</div><div style={{ fontSize: 21, fontWeight: 700, color: saldoContratos < 0 ? "var(--rojo)" : "var(--verde)" }}>{comprometido > 0 ? money(saldoContratos) : "—"}</div><div style={{ fontSize: 11, color: "var(--texto-suave)", marginTop: 4 }}>asignado (o máximo) − gasto</div></div>
         )}
         <div style={card}><div style={{ fontSize: 12, color: "var(--texto-suave)" }}>Pasivo (periodo anterior)</div><div style={{ fontSize: 21, fontWeight: 700, color: "#B45309" }}>{money(pasivo)}</div><div style={{ fontSize: 11, color: "var(--texto-suave)", marginTop: 4 }}>{facturas.filter(f => f.es_pasivo).length} facturas</div></div>
         <div style={card}><div style={{ fontSize: 12, color: "var(--texto-suave)" }}>Gasto ejercicio {EJERCICIO_ACTUAL}</div><div style={{ fontSize: 21, fontWeight: 700 }}>{money(gastoEjercicio)}</div></div>
@@ -142,7 +145,7 @@ export default function DetalleCuentaPage() {
             <thead><tr>
               <th style={th}>Contrato</th><th style={th}>Vigencia</th>
               <th style={{ ...th, textAlign: "right" }}>Facturas</th>
-              <th style={{ ...th, textAlign: "right" }}>Monto máximo</th>
+              <th style={{ ...th, textAlign: "right" }}>Asignado / máximo</th>
               <th style={{ ...th, textAlign: "right" }}>Gasto</th>
               <th style={{ ...th, textAlign: "right" }}>Saldo</th>
               <th style={{ ...th, textAlign: "right" }}>Reflejado (FINAT)</th>

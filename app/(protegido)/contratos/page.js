@@ -252,17 +252,17 @@ export default function ContratosPage() {
 
   // ---------- Exportar como la cédula ----------
   const exportar = () => {
-    const enc = ["Concepto", "Dictamen", "Tipo", "Contrato", "Contrato alterno", "Partida", "Proveedor", "Vigencia", "Administrador de contrato", "Importe máximo contrato", "Importe máximo unidad", "Amp o red", "Enlace", "Pagos", "Gasto facturado", "Devengo", "Gasto fac + dev", "Saldo devengo", "% Avance", "Gasto promedio mensual", "Proyección", "Sobrante / Faltante", "Pasivo", ...MESES.slice(1), "TOTAL", "Dictamen: asignado HGZ 2", "Dictamen: pagado FINAT", "Dictamen: saldo del mes HGZ 2", "Pendiente de pago SIGAF", "Faltante dictamen", "Corte FINAT", "Cobertura (meses)", "Meses que faltan", "Amp. disponible (20%)", "Comentario"];
+    const enc = ["Concepto", "Dictamen", "Tipo", "Contrato", "Contrato alterno", "Partida", "Proveedor", "Vigencia", "Administrador de contrato", "Importe máximo contrato", "Importe asignado/máx unidad", "Amp o red", "Enlace", "Pagos", "Gasto facturado", "Devengo", "Gasto fac + dev", "Saldo devengo", "% Avance", "Gasto promedio mensual", "Proyección", "Sobrante / Faltante", "Pasivo", ...MESES.slice(1), "TOTAL", "Dictamen: asignado HGZ 2", "Dictamen: pagado FINAT", "Dictamen: saldo del mes HGZ 2", "Pendiente de pago SIGAF", "Faltante dictamen", "Corte FINAT", "Cobertura (meses)", "Meses que faltan", "Amp. disponible (20%)", "Comentario"];
     const aoa = [[`CONTROL DE CONTRATOS · ${capitulo === "*" ? "Todos" : capitulo} · SIGAF ${new Date().toLocaleDateString("es-MX")}`], []];
     for (const b of bloques) {
       aoa.push([`${b.cuenta} · ${b.nombre}`]); aoa.push(enc);
       for (const { c, x, dic } of b.filas) aoa.push([c.concepto, c.dictamen_numero, c.dictamen_tipo, c.numero_interno, c.numero_alterno, b.cuenta, c.proveedores?.razon_social, `${fechaTxt(c.vigencia_inicio)} al ${fechaTxt(c.vigencia_fin)}`, c.administrador_contrato,
-        x.maxC, x.maxU, x.amp, x.enlace, x.pagos, x.facturado, x.devengo, x.facDev, x.saldo, x.avance, x.promedio, x.proyeccion, x.sobrante, x.pasivo, ...x.mensual.slice(1).map((v, i) => v + x.devengoMes[i + 1]), x.mensual.reduce((s, v) => s + v, 0) + x.devengo,
+        x.maxC, x.baseU, x.amp, x.enlace, x.pagos, x.facturado, x.devengo, x.facDev, x.saldo, x.avance, x.promedio, x.proyeccion, x.sobrante, x.pasivo, ...x.mensual.slice(1).map((v, i) => v + x.devengoMes[i + 1]), x.mensual.reduce((s, v) => s + v, 0) + x.devengo,
         ...(dic ? [dic.asignado, dic.pagado, dic.viejo ? "Falta IMKK036 del mes" : dic.disponible, dic.pendiente, Math.max(0, dic.faltante), fechaTxt(dic.corte)] : ["", "", "", "", "", ""]),
         x.cobertura == null ? "" : Math.round(x.cobertura * 10) / 10, x.mesesRestantes, x.maxU && !x.yaAmpliado ? x.ampDisponible : x.yaAmpliado ? "Ya ampliado" : "", (datos.comentarios[c.id] || [])[0]?.texto || ""]);
       for (const r of b.reservas) aoa.push([r.concepto, r.estatus, "", "", "", b.cuenta, r.estatus.toUpperCase(), "", "", "", r.importe]);
       const t = sumar(b.filas.map((f) => f.x)); const res = b.reservas.reduce((s, r) => s + (Number(r.importe) || 0), 0); const pre = datos.presupuesto[b.cuenta] || 0;
-      aoa.push(["", "", "", "", "", "", "", "", "TOTAL", t.maxC, t.maxU + res, t.amp, t.enlace + res, t.pagos, t.facturado, t.devengo, t.facDev, t.saldo, t.avance, t.proyeccion, t.sobrante, t.pasivo]);
+      aoa.push(["", "", "", "", "", "", "", "", "TOTAL", t.maxC, t.baseU + res, t.amp, t.enlace + res, t.pagos, t.facturado, t.devengo, t.facDev, t.saldo, t.avance, t.proyeccion, t.sobrante, t.pasivo]);
       aoa.push(["", "", "", "", "", "", "", "", "PRESUPUESTO", "", pre, "", "", "Pte pago", t.facturado - t.pagos]);
       aoa.push(["", "", "", "", "", "", "", "", "DIFERENCIA", "", pre - (t.enlace + res), "", "", "Pte facturar", t.devengo]);
       aoa.push([]);
@@ -291,7 +291,7 @@ export default function ContratosPage() {
   const thFija = (i) => ({ ...th, left: IZQ[i], zIndex: 3, minWidth: ANCHO[i], maxWidth: ANCHO[i] });
   const colorAvance = (a) => (a >= 1 ? "#dc2626" : a >= 0.8 ? "#d97706" : "var(--verde)");
   const Semaforo = ({ x }) => x.avisos.length ? <span title={x.avisos.map((a) => a.t).join(" · ")} style={{ display: "inline-block", width: 10, height: 10, borderRadius: 99, marginRight: 6, background: x.avisos.some((a) => a.nivel === "rojo") ? "#dc2626" : "#d97706" }} /> : null;
-  const ENC = ["Concepto", "Contrato", "Dictamen", "Tipo", "Alterno", "Proveedor", "Vigencia", "Administrador", "Máx. contrato", "Máx. unidad", "Amp o red", "Enlace", "Pagos", "Gasto facturado", "Devengo", "Fac + dev", "Saldo", "% Avance", "Gasto promedio mensual", "Proyección", "Sobrante / Faltante", "Pasivo", ...MESES.slice(1), "Total", "Disponible acumulado HGZ 2", "¿Hay dinero?", "Cobertura (meses que alcanza de los que faltan)", "Amp. disponible (hasta 20%)", "Comentario"];
+  const ENC = ["Concepto", "Contrato", "Dictamen", "Tipo", "Alterno", "Proveedor", "Vigencia", "Administrador", "Máx. contrato", "Asignado / máx unidad", "Amp o red", "Enlace", "Pagos", "Gasto facturado", "Devengo", "Fac + dev", "Saldo", "% Avance", "Gasto promedio mensual", "Proyección", "Sobrante / Faltante", "Pasivo", ...MESES.slice(1), "Total", "Disponible acumulado HGZ 2", "¿Hay dinero?", "Cobertura (meses que alcanza de los que faltan)", "Amp. disponible (hasta 20%)", "Comentario"];
 
   if (msg && !datos) return <p style={{ color: "var(--rojo)" }}>{msg}</p>;
   if (!datos) return <p>Cargando contratos…</p>;
@@ -307,7 +307,7 @@ export default function ContratosPage() {
           <td style={{ ...td, maxWidth: 220, overflow: "hidden", textOverflow: "ellipsis" }} title={c.proveedores?.razon_social}>{c.proveedores?.razon_social}</td>
           <td style={td}>{fechaTxt(c.vigencia_inicio)} al {fechaTxt(c.vigencia_fin)}</td>
           <td style={{ ...td, maxWidth: 170, overflow: "hidden", textOverflow: "ellipsis" }} title={c.administrador_contrato}>{c.administrador_contrato || ""}</td>
-          <td style={tdN}>{x.maxC ? money(x.maxC) : ""}</td><td style={tdN}>{money(x.maxU)}</td><td style={tdN}>{x.amp ? money(x.amp) : ""}</td>
+          <td style={tdN}>{x.maxC ? money(x.maxC) : ""}</td><td style={tdN} title={x.usaAsignado ? "Importe asignado a la unidad (captado en el catálogo)" : "Monto máximo del contrato (no hay asignado capturado)"}>{money(x.baseU)}{x.usaAsignado ? " *" : ""}</td><td style={tdN}>{x.amp ? money(x.amp) : ""}</td>
           <td style={{ ...tdN, fontWeight: 700 }}>{money(x.enlace)}</td><td style={tdN}>{money(x.pagos)}</td><td style={tdN}>{money(x.facturado)}</td>
           <td style={{ ...tdN, color: x.devengo ? "#7c3aed" : undefined }}>{x.devengo ? money(x.devengo) : ""}</td>
           <td style={tdN}>{money(x.facDev)}</td>
@@ -475,7 +475,7 @@ export default function ContratosPage() {
                       </tr>
                     ))}
                     <tr style={tot}><td style={{ ...td, ...fija(0, "var(--verde-claro)") }} /><td style={{ ...td, ...fija(1, "var(--verde-claro)") }}>TOTAL</td><td colSpan={6} style={td} />
-                      <td style={tdN}>{money(t.maxC)}</td><td style={tdN}>{money(t.maxU + res)}</td><td style={tdN}>{money(t.amp)}</td><td style={tdN}>{money(t.enlace + res)}</td><td style={tdN}>{money(t.pagos)}</td><td style={tdN}>{money(t.facturado)}</td>
+                      <td style={tdN}>{money(t.maxC)}</td><td style={tdN}>{money(t.baseU + res)}</td><td style={tdN}>{money(t.amp)}</td><td style={tdN}>{money(t.enlace + res)}</td><td style={tdN}>{money(t.pagos)}</td><td style={tdN}>{money(t.facturado)}</td>
                       <td style={tdN}>{money(t.devengo)}</td><td style={tdN}>{money(t.facDev)}</td><td style={tdN}>{money(t.saldo)}</td><td style={{ ...tdN, color: colorAvance(t.avance) }}>{pctTxt(t.avance)}</td>
                       <td style={tdN}>{money(t.proyeccion)}</td><td style={{ ...tdN, color: t.sobrante < -0.5 ? "var(--rojo)" : undefined }}>{money(t.sobrante)}</td><td style={tdN}>{money(t.pasivo)}</td>
                       {t.mensual.slice(1).map((v, i) => <td key={i} style={tdN}>{money0(v + t.devengoMes[i + 1])}</td>)}<td style={tdN}>{money(t.mensual.reduce((s, v) => s + v, 0) + t.devengo)}</td><td colSpan={5} style={td} /></tr>
@@ -514,7 +514,7 @@ export default function ContratosPage() {
                 return (
                   <Fragment key={c.id}>
                     <tr><td style={{ ...td, ...fija(0, "#e5efe9"), fontWeight: 800 }} title={c.concepto}>{c.numero_interno}</td><td style={{ ...td, ...fija(1, "#e5efe9"), fontWeight: 700 }} title={c.proveedores?.razon_social}>{c.proveedores?.razon_social}</td>
-                      <td colSpan={13} style={{ ...td, background: "#e5efe9", fontSize: 12 }}>Máx. unidad {money(x.maxU)}{x.amp ? ` + amp ${money(x.amp)}` : ""} = enlace {money(x.enlace)} · tope ampliación {money(x.tope)} · vigencia {fechaTxt(c.vigencia_inicio)} al {fechaTxt(c.vigencia_fin)}</td></tr>
+                      <td colSpan={13} style={{ ...td, background: "#e5efe9", fontSize: 12 }}>{x.usaAsignado ? "Asignado a la unidad" : "Máx. unidad"} {money(x.baseU)}{x.amp ? ` + amp ${money(x.amp)}` : ""} = enlace {money(x.enlace)} · tope ampliación {money(x.tope)} (sobre máx contrato {money(x.maxU)}) · vigencia {fechaTxt(c.vigencia_inicio)} al {fechaTxt(c.vigencia_fin)}</td></tr>
                     {filaN("Programado (ESC 1)", esc)}
                     {hayAmp && filaN("Ampliación (AMP)", amp)}
                     {filaN("Gasto facturado", gasto)}
@@ -549,7 +549,7 @@ export default function ContratosPage() {
         </div>
       )}
       <p style={{ fontSize: 12, color: "var(--texto-suave)", marginTop: 8 }}>
-        Enlace = máximo de la unidad + ampliaciones. Saldo = enlace − (facturado + devengo). Gasto promedio mensual = gasto ÷ solo los meses donde hubo gasto. Proyección = gasto transcurrido + promedio × meses de vigencia que faltan (+ pasivo).
+        Enlace = importe asignado a la unidad (o máximo del contrato si no se capturó) + ampliaciones. Saldo = enlace − (facturado + devengo). El <strong>*</strong> marca los contratos donde ya se usa el importe asignado a la unidad. Gasto promedio mensual = gasto ÷ solo los meses donde hubo gasto. Proyección = gasto transcurrido + promedio × meses de vigencia que faltan (+ pasivo).
         Semáforo: amarillo al 80% del contrato o a 30 días de vencer; rojo si se rebasa o si la proyección no alcanza.
       </p>
       {avanceDe && trasMeses && (

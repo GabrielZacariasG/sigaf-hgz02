@@ -33,7 +33,7 @@ export default function CatalogosPage() {
       setEsAdmin(["jefe_presupuesto", "jefa_finanzas"].includes(perfil?.rol));
     }
     const [rC, rP, rJ, rJP, rPa, rCap] = await Promise.all([
-      supabase.from("contratos").select("id, numero_interno, administrador_contrato, adquisicion_servicio, vigencia_inicio, vigencia_fin, monto_minimo, monto_maximo, proveedor_id, partida_id, proveedores ( razon_social ), partidas ( cuenta_finat, cuenta_prei, nombre, capitulos ( nombre ) )").order("numero_interno"),
+      supabase.from("contratos").select("id, numero_interno, administrador_contrato, adquisicion_servicio, vigencia_inicio, vigencia_fin, monto_minimo, monto_maximo, importe_asignado_unidad, proveedor_id, partida_id, proveedores ( razon_social ), partidas ( cuenta_finat, cuenta_prei, nombre, capitulos ( nombre ) )").order("numero_interno"),
       supabase.from("proveedores").select("id, razon_social, no_proveedor").order("razon_social"),
       supabase.from("jefes_servicio").select("id, nombre, jefatura, cargo, email, matricula, activo").order("nombre"),
       supabase.from("jefe_proveedor").select("proveedor_id, jefe_id"),
@@ -318,7 +318,7 @@ function AltaClave({ flash, onAlta }) {
 
 /* ---------------- ALTA de contrato nuevo ---------------- */
 function AltaContrato({ proveedores, partidas, flash, recargar }) {
-  const vacio = { numero_interno: "", proveedor_id: "", partida_id: "", administrador_contrato: "", adquisicion_servicio: "", vigencia_inicio: "", vigencia_fin: "", monto_minimo: "", monto_maximo: "" };
+  const vacio = { numero_interno: "", proveedor_id: "", partida_id: "", administrador_contrato: "", adquisicion_servicio: "", vigencia_inicio: "", vigencia_fin: "", monto_minimo: "", monto_maximo: "", importe_asignado_unidad: "" };
   const [abierto, setAbierto] = useState(false);
   const [f, setF] = useState(vacio);
   const [guardando, setGuardando] = useState(false);
@@ -357,6 +357,7 @@ function AltaContrato({ proveedores, partidas, flash, recargar }) {
       vigencia_fin: f.vigencia_fin,
       monto_minimo: f.monto_minimo !== "" ? Number(f.monto_minimo) : null,
       monto_maximo: f.monto_maximo !== "" ? Number(f.monto_maximo) : null,
+      importe_asignado_unidad: f.importe_asignado_unidad !== "" ? Number(f.importe_asignado_unidad) : null,
     };
     const { error } = await supabase.from("contratos").insert(payload);
     setGuardando(false);
@@ -404,7 +405,8 @@ function AltaContrato({ proveedores, partidas, flash, recargar }) {
         <div><label style={lbl}>Vigencia — inicio *</label><input type="date" value={f.vigencia_inicio} onChange={(e) => set("vigencia_inicio", e.target.value)} style={inp} /></div>
         <div><label style={lbl}>Vigencia — fin *</label><input type="date" value={f.vigencia_fin} onChange={(e) => set("vigencia_fin", e.target.value)} style={inp} /></div>
         <div><label style={lbl}>Monto mínimo</label><input type="number" step="0.01" value={f.monto_minimo} onChange={(e) => set("monto_minimo", e.target.value)} style={inp} /></div>
-        <div><label style={lbl}>Monto máximo</label><input type="number" step="0.01" value={f.monto_maximo} onChange={(e) => set("monto_maximo", e.target.value)} style={inp} /></div>
+        <div><label style={lbl}>Monto máximo (del contrato)</label><input type="number" step="0.01" value={f.monto_maximo} onChange={(e) => set("monto_maximo", e.target.value)} style={inp} /></div>
+        <div><label style={lbl}>Importe asignado a la unidad (HGZ 02)</label><input type="number" step="0.01" value={f.importe_asignado_unidad} onChange={(e) => set("importe_asignado_unidad", e.target.value)} placeholder="Base del cálculo (como la línea del HGZ 2 en el dictamen)" style={inp} /></div>
       </div>
       <div style={{ marginTop: 10 }}>
         <button className="boton" onClick={guardar} disabled={guardando}>{guardando ? "Guardando…" : "Crear contrato"}</button>
@@ -472,6 +474,7 @@ function EditorContrato({ contrato, esAdmin, flash, recargar }) {
     vigencia_fin: contrato.vigencia_fin || "",
     monto_minimo: contrato.monto_minimo ?? "",
     monto_maximo: contrato.monto_maximo ?? "",
+    importe_asignado_unidad: contrato.importe_asignado_unidad ?? "",
   });
   const [guardando, setGuardando] = useState(false);
   const [servicios, setServicios] = useState(null);
@@ -495,6 +498,7 @@ function EditorContrato({ contrato, esAdmin, flash, recargar }) {
       vigencia_fin: f.vigencia_fin || null,
       monto_minimo: f.monto_minimo === "" ? null : Number(f.monto_minimo),
       monto_maximo: f.monto_maximo === "" ? null : Number(f.monto_maximo),
+      importe_asignado_unidad: f.importe_asignado_unidad === "" ? null : Number(f.importe_asignado_unidad),
     };
     const { data, error } = await supabase.from("contratos").update(patch).eq("id", contrato.id).select("id");
     setGuardando(false);
@@ -539,7 +543,14 @@ function EditorContrato({ contrato, esAdmin, flash, recargar }) {
           <div><label style={lab}>Vigencia inicio</label><input type="date" style={inp} value={f.vigencia_inicio} onChange={(e) => set("vigencia_inicio", e.target.value)} disabled={!esAdmin} /></div>
           <div><label style={lab}>Vigencia fin</label><input type="date" style={inp} value={f.vigencia_fin} onChange={(e) => set("vigencia_fin", e.target.value)} disabled={!esAdmin} /></div>
           <div><label style={lab}>Monto mínimo</label><input type="number" step="0.01" style={inp} value={f.monto_minimo} onChange={(e) => set("monto_minimo", e.target.value)} disabled={!esAdmin} /></div>
-          <div><label style={lab}>Monto máximo</label><input type="number" step="0.01" style={inp} value={f.monto_maximo} onChange={(e) => set("monto_maximo", e.target.value)} disabled={!esAdmin} /></div>
+          <div><label style={lab}>Monto máximo (del contrato)</label><input type="number" step="0.01" style={inp} value={f.monto_maximo} onChange={(e) => set("monto_maximo", e.target.value)} disabled={!esAdmin} /></div>
+          <div style={{ gridColumn: "1 / -1" }}>
+            <label style={lab}>Importe asignado a la unidad (HGZ 02)</label>
+            <input type="number" step="0.01" style={inp} value={f.importe_asignado_unidad} onChange={(e) => set("importe_asignado_unidad", e.target.value)} disabled={!esAdmin} placeholder="Como la línea del HGZ 2 en el dictamen" />
+            <div style={{ fontSize: 11.5, color: "var(--texto-suave)", marginTop: 4 }}>
+              Es la <strong>base del cálculo</strong> (saldo, % de avance y proyección) en Contratos, Disponibilidad y Reportes. Si lo dejas vacío, SIGAF usa el <strong>monto máximo</strong> igual que hasta hoy.
+            </div>
+          </div>
         </div>
         {esAdmin && <button className="boton" style={{ marginTop: 10 }} onClick={guardarContrato} disabled={guardando}>{guardando ? "Guardando…" : "Guardar datos del contrato"}</button>}
       </div>

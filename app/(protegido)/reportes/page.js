@@ -8,6 +8,7 @@ import { agruparComprobantes, cruzar } from "../../../lib/nap";
 import ConciliacionProveedor, { descargarConciliacionWord } from "../../../lib/ConciliacionProveedor";
 import { leerReporteCE, cruzarCE, armarReporteCE } from "../../../lib/cruceCompraEmergente";
 import BotonPresentacion from "../../../lib/presentacion/BotonPresentacion";
+import { baseUnidad } from "../../../lib/contratos";
 
 const money = (n) => (Number(n) || 0).toLocaleString("es-MX", { style: "currency", currency: "MXN" });
 const hoy = () => new Date();
@@ -173,7 +174,7 @@ export default function ReportesPage() {
         if (!data || data.length < 1000) break;
         desde += 1000;
       }
-      const rC = await supabase.from("contratos").select("id, numero_interno, numero_alterno, administrador_contrato, vigencia_inicio, vigencia_fin, monto_minimo, monto_maximo, proveedor_id, proveedores ( razon_social ), partidas ( cuenta_finat, capitulos ( nombre ) )").order("numero_interno");
+      const rC = await supabase.from("contratos").select("id, numero_interno, numero_alterno, administrador_contrato, vigencia_inicio, vigencia_fin, monto_minimo, monto_maximo, importe_asignado_unidad, proveedor_id, proveedores ( razon_social ), partidas ( cuenta_finat, capitulos ( nombre ) )").order("numero_interno");
       setFacturas(todas.map((f) => ({
         ...f, prov: f.proveedores?.razon_social || "—", contrato: f.contratos?.numero_interno || "—",
         capNom: f.capitulos?.nombre || "—", etapa: etapaDe(f),
@@ -388,7 +389,8 @@ export default function ReportesPage() {
           .filter((c) => !filtros.soloVencidos || estadoVigencia(c.vigencia_fin) === "Vencido")
           .map((c) => {
             const a = agg.get(c.id) || { ejercido: 0, pagado: 0, n: 0 };
-            const contratado = Number(c.monto_maximo) || 0;
+            // Base = importe asignado a la unidad si está capturado; si no, el monto máximo del contrato.
+            const contratado = baseUnidad(c);
             const adeudo = a.ejercido - a.pagado;
             return {
               contrato: c.numero_interno, prov: c.prov, estado: estadoVigencia(c.vigencia_fin), fin: fechaMX(c.vigencia_fin),
@@ -401,7 +403,7 @@ export default function ReportesPage() {
           titulo: "Conciliación por contrato",
           columns: [
             { key: "contrato", label: "Contrato" }, { key: "prov", label: "Proveedor" }, { key: "estado", label: "Vigencia" }, { key: "fin", label: "Fin" },
-            { key: "contratado", label: "Contratado (máx)", money: true, align: "right" }, { key: "facturas", label: "Facturas", align: "right" },
+            { key: "contratado", label: "Asignado / máx", money: true, align: "right" }, { key: "facturas", label: "Facturas", align: "right" },
             { key: "ejercido", label: "Ejercido", money: true, align: "right" }, { key: "pagado", label: "Pagado", money: true, align: "right" },
             { key: "adeudo", label: "Adeudo (pend.)", money: true, align: "right" }, { key: "saldo", label: "Saldo contrato", money: true, align: "right" }, { key: "cierre", label: "Estado" },
           ],
