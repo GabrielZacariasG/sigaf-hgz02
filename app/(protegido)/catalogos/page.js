@@ -33,7 +33,7 @@ export default function CatalogosPage() {
       setEsAdmin(["jefe_presupuesto", "jefa_finanzas"].includes(perfil?.rol));
     }
     const [rC, rP, rJ, rJP, rPa, rCap] = await Promise.all([
-      supabase.from("contratos").select("id, numero_interno, administrador_contrato, adquisicion_servicio, vigencia_inicio, vigencia_fin, monto_minimo, monto_maximo, importe_asignado_unidad, proveedor_id, partida_id, proveedores ( razon_social ), partidas ( cuenta_finat, cuenta_prei, nombre, capitulos ( nombre ) )").order("numero_interno"),
+      supabase.from("contratos").select("id, numero_interno, administrador_contrato, adquisicion_servicio, vigencia_inicio, vigencia_fin, monto_minimo, monto_maximo, importe_asignado_unidad, dictamen_numero, proveedor_id, partida_id, proveedores ( razon_social ), partidas ( cuenta_finat, cuenta_prei, nombre, capitulos ( nombre ) )").order("numero_interno"),
       supabase.from("proveedores").select("id, razon_social, no_proveedor").order("razon_social"),
       supabase.from("jefes_servicio").select("id, nombre, jefatura, cargo, email, matricula, activo").order("nombre"),
       supabase.from("jefe_proveedor").select("proveedor_id, jefe_id"),
@@ -479,6 +479,8 @@ function EditorContrato({ contrato, esAdmin, flash, recargar }) {
   const [guardando, setGuardando] = useState(false);
   const [servicios, setServicios] = useState(null);
   const [nuevoServ, setNuevoServ] = useState({ nombre: "", precio: "" });
+  // Asignado del dictamen (línea del HGZ 2): se usa para pre-llenar el importe asignado a la unidad.
+  const [dicAsig, setDicAsig] = useState(null);   // { numero, asignado } o null
 
   useEffect(() => {
     (async () => {
@@ -486,6 +488,23 @@ function EditorContrato({ contrato, esAdmin, flash, recargar }) {
       setServicios(data || []);
     })();
   }, [contrato.id]);
+
+  // Trae el "Asignado HGZ 2" del dictamen (suma de 'definitivo' de la UI 010102, igual que la pantalla
+  // Contratos). Si el contrato tiene dictamen y el campo está vacío, lo pre-llena para que solo se confirme.
+  useEffect(() => {
+    if (!contrato.dictamen_numero) { setDicAsig(null); return; }
+    let vivo = true;
+    (async () => {
+      const { data } = await supabase.from("dictamen_saldos").select("definitivo").eq("dictamen", contrato.dictamen_numero).eq("ui", "010102");
+      if (!vivo) return;
+      const asignado = Math.round((data || []).reduce((s, r) => s + (Number(r.definitivo) || 0), 0) * 100) / 100;
+      if (asignado <= 0) { setDicAsig(null); return; }
+      setDicAsig({ numero: contrato.dictamen_numero, asignado });
+      // Pre-llenado: solo si el campo sigue vacío (no pisa lo ya capturado).
+      setF((p) => (p.importe_asignado_unidad === "" || p.importe_asignado_unidad == null ? { ...p, importe_asignado_unidad: String(asignado) } : p));
+    })();
+    return () => { vivo = false; };
+  }, [contrato.id, contrato.dictamen_numero]);
 
   const set = (k, v) => setF((p) => ({ ...p, [k]: v }));
 
@@ -550,6 +569,14 @@ function EditorContrato({ contrato, esAdmin, flash, recargar }) {
             <div style={{ fontSize: 11.5, color: "var(--texto-suave)", marginTop: 4 }}>
               Es la <strong>base del cálculo</strong> (saldo, % de avance y proyección) en Contratos, Disponibilidad y Reportes. Si lo dejas vacío, SIGAF usa el <strong>monto máximo</strong> igual que hasta hoy.
             </div>
+            {dicAsig && (
+              <div style={{ fontSize: 12, marginTop: 6, background: "#f0f7f3", border: "1px solid #cfe3d8", borderRadius: 8, padding: "6px 10px", display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                <span>📋 El dictamen <strong>{dicAsig.numero}</strong> asigna <strong>{money(dicAsig.asignado)}</strong> al HGZ 2{String(f.importe_asignado_unidad) === String(dicAsig.asignado) ? " (pre-llenado)" : ""}.</span>
+                {esAdmin && String(f.importe_asignado_unidad) !== String(dicAsig.asignado) && (
+                  <button type="button" className="boton secundario" style={{ fontSize: 11, padding: "3px 10px" }} onClick={() => set("importe_asignado_unidad", String(dicAsig.asignado))}>Usar del dictamen</button>
+                )}
+              </div>
+            )}
           </div>
         </div>
         {esAdmin && <button className="boton" style={{ marginTop: 10 }} onClick={guardarContrato} disabled={guardando}>{guardando ? "Guardando…" : "Guardar datos del contrato"}</button>}
