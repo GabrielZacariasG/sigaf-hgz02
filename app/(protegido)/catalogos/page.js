@@ -490,16 +490,21 @@ function EditorContrato({ contrato, esAdmin, flash, recargar }) {
   }, [contrato.id]);
 
   // Trae el "Asignado HGZ 2" del dictamen (suma de 'definitivo' de la UI 010102, igual que la pantalla
-  // Contratos). Si el contrato tiene dictamen y el campo está vacío, lo pre-llena para que solo se confirme.
+  // Contratos). El dictamen se resuelve igual que allá: la columna dictamen_numero o el enlace 'principal'
+  // de contrato_dictamenes. Si hay dictamen y el campo está vacío, lo pre-llena para que solo se confirme.
   useEffect(() => {
-    if (!contrato.dictamen_numero) { setDicAsig(null); return; }
     let vivo = true;
     (async () => {
-      const { data } = await supabase.from("dictamen_saldos").select("definitivo").eq("dictamen", contrato.dictamen_numero).eq("ui", "010102");
+      const { data: ld } = await supabase.from("contrato_dictamenes").select("dictamen, tipo").eq("contrato_id", contrato.id);
+      if (!vivo) return;
+      const L = ld || [];
+      const dv = contrato.dictamen_numero || L.find((l) => l.tipo === "principal")?.dictamen || L.find((l) => l.tipo !== "pasivo")?.dictamen || null;
+      if (!dv) { setDicAsig(null); return; }
+      const { data } = await supabase.from("dictamen_saldos").select("definitivo").eq("dictamen", dv).eq("ui", "010102");
       if (!vivo) return;
       const asignado = Math.round((data || []).reduce((s, r) => s + (Number(r.definitivo) || 0), 0) * 100) / 100;
       if (asignado <= 0) { setDicAsig(null); return; }
-      setDicAsig({ numero: contrato.dictamen_numero, asignado });
+      setDicAsig({ numero: dv, asignado });
       // Pre-llenado: solo si el campo sigue vacío (no pisa lo ya capturado).
       setF((p) => (p.importe_asignado_unidad === "" || p.importe_asignado_unidad == null ? { ...p, importe_asignado_unidad: String(asignado) } : p));
     })();
