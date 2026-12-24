@@ -154,6 +154,7 @@ export default function FacturaEstatusPage() {
   const [mensaje, setMensaje] = useState("");
   const [rol, setRol] = useState(null);              // rol del usuario (para permiso de eliminar)
   const [eliminando, setEliminando] = useState(false);
+  const [carpetaProv, setCarpetaProv] = useState(""); // carpeta de OneDrive del proveedor (factura escaneada)
 
   // Resolución de devolución
   const [accionDev, setAccionDev] = useState(null); // null | 'refactura'
@@ -217,7 +218,7 @@ export default function FacturaEstatusPage() {
   async function cargar() {
     const [rFac, rHist, rAlertas, rDet, rOfi] = await Promise.all([
       supabase.from("facturas").select(
-        "id, created_at, folio_ingreso, folio_proveedor, importe_factura, validacion_ok, diferencia_importe, fecha_factura, periodo_inicio, periodo_fin, vigencia_alerta, estatus_general, estatus_firmas, estatus_pedido_recepcion, cr_contrarecibo, fecha_pago, clave_cbi, centro_costo, numero_pedido, numero_recepcion, capitulo_id, partida_id, contrato_id, proveedor_id, orden_compra, motivo_devolucion, fecha_devolucion, reingresos, anulada, sustituida_por_id, sustituye_a_id, contratos ( numero_interno ), proveedores ( razon_social, carpeta_onedrive ), capitulos ( nombre ), partidas ( cuenta_finat, cuenta_prei, centro_costo, nombre )"
+        "id, created_at, folio_ingreso, folio_proveedor, importe_factura, validacion_ok, diferencia_importe, fecha_factura, periodo_inicio, periodo_fin, vigencia_alerta, estatus_general, estatus_firmas, estatus_pedido_recepcion, cr_contrarecibo, fecha_pago, clave_cbi, centro_costo, numero_pedido, numero_recepcion, capitulo_id, partida_id, contrato_id, proveedor_id, orden_compra, motivo_devolucion, fecha_devolucion, reingresos, anulada, sustituida_por_id, sustituye_a_id, contratos ( numero_interno ), proveedores ( razon_social ), capitulos ( nombre ), partidas ( cuenta_finat, cuenta_prei, centro_costo, nombre )"
       ).eq("id", facturaId).single(),
       supabase.from("factura_estatus_historial").select("circuito, estatus, fecha, usuarios ( nombre )").eq("factura_id", facturaId).order("fecha", { ascending: true }),
       supabase.from("alertas_config").select("circuito, estatus, dias_umbral"),
@@ -233,6 +234,10 @@ export default function FacturaEstatusPage() {
     }
     setFactura(rFac.data);
     setHistorial(rHist.data || []);
+    // Carpeta de OneDrive del proveedor (si la columna aún no existe, queda vacía sin romper la pantalla)
+    if (rFac.data.proveedor_id)
+      supabase.from("proveedores").select("carpeta_onedrive").eq("id", rFac.data.proveedor_id).maybeSingle()
+        .then(({ data }) => setCarpetaProv(String(data?.carpeta_onedrive || "").trim())).catch(() => setCarpetaProv(""));
     // Semáforo de dictamen (solo facturas sin pagar con contrato); no detiene la pantalla
     if (rFac.data.contrato_id && rFac.data.estatus_general !== "gasto_reflejado" && !rFac.data.anulada)
       cargarContrato(rFac.data.contrato_id).then((d) => setSemDic(semaforoDe(d))).catch(() => setSemDic(null));
@@ -431,8 +436,7 @@ export default function FacturaEstatusPage() {
   // Cada proveedor tiene UNA carpeta (Catálogos → Proveedores). SIGAF solo la abre
   // para subir el PDF o para consultarlo; no guarda ninguna liga por factura.
   const abrirCarpeta = () => {
-    const url = String(factura?.proveedores?.carpeta_onedrive || "").trim();
-    if (/^https?:\/\//i.test(url)) window.open(url, "_blank", "noopener,noreferrer");
+    if (/^https?:\/\//i.test(carpetaProv)) window.open(carpetaProv, "_blank", "noopener,noreferrer");
   };
 
   if (cargando) return <p style={{ padding: 8 }}>Cargando…</p>;
@@ -459,7 +463,6 @@ export default function FacturaEstatusPage() {
   const sinAdminContrato = capNombre === "Compra Emergente";
   // La factura escaneada (abrir la carpeta del proveedor en OneDrive) aplica a todo capítulo menos Compra Emergente.
   const aplicaEscaneo = capNombre !== "Compra Emergente";
-  const carpetaProv = String(factura.proveedores?.carpeta_onedrive || "").trim();
   const puedeConfigCarpeta = rol === "jefe_presupuesto" || rol === "jefa_finanzas";
   const flujoFirmas = flujoFirmasDe(capNombre); // circuito corto en CE (sin admin de contrato)
   const bloqueoOoad = nextGen === "enviada_ooad" && !puedeEnviarOoad(factura.estatus_firmas, generaPR ? factura.estatus_pedido_recepcion : "generado", capNombre);
