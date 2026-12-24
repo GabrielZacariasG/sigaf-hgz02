@@ -34,7 +34,7 @@ export default function CatalogosPage() {
     }
     const [rC, rP, rJ, rJP, rPa, rCap] = await Promise.all([
       supabase.from("contratos").select("id, numero_interno, administrador_contrato, adquisicion_servicio, vigencia_inicio, vigencia_fin, monto_minimo, monto_maximo, importe_asignado_unidad, dictamen_numero, proveedor_id, partida_id, proveedores ( razon_social ), partidas ( cuenta_finat, cuenta_prei, nombre, capitulos ( nombre ) )").order("numero_interno"),
-      supabase.from("proveedores").select("id, razon_social, no_proveedor").order("razon_social"),
+      supabase.from("proveedores").select("id, razon_social, no_proveedor, carpeta_onedrive").order("razon_social"),
       supabase.from("jefes_servicio").select("id, nombre, jefatura, cargo, email, matricula, activo").order("nombre"),
       supabase.from("jefe_proveedor").select("proveedor_id, jefe_id"),
       supabase.from("partidas").select("id, cuenta_finat, cuenta_prei, centro_costo, nombre, capitulo_id, capitulos ( nombre )"),
@@ -770,12 +770,18 @@ function TabProveedores({ proveedores, esAdmin, flash, recargar }) {
       <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar proveedor…" style={{ ...inp, maxWidth: 420, marginBottom: 10 }} />
       <div style={{ ...card, padding: 0, overflow: "hidden" }}>
         <table style={{ width: "100%", borderCollapse: "collapse" }}>
-          <thead><tr><th style={th}>Razón social</th><th style={{ ...th, width: 160 }}>No. proveedor</th></tr></thead>
+          <thead><tr><th style={th}>Razón social</th><th style={{ ...th, width: 160 }}>No. proveedor</th><th style={th}>Carpeta de OneDrive (factura escaneada)</th></tr></thead>
           <tbody>
             {filtrados.map((p) => (
               <tr key={p.id}>
                 <td style={td}><input style={inp} defaultValue={p.razon_social} disabled={!esAdmin} onBlur={(e) => esAdmin && e.target.value !== p.razon_social && guardar(p, { razon_social: e.target.value })} /></td>
                 <td style={td}><input style={inp} defaultValue={p.no_proveedor || ""} disabled={!esAdmin} onBlur={(e) => esAdmin && e.target.value !== (p.no_proveedor || "") && guardar(p, { no_proveedor: e.target.value || null })} /></td>
+                <td style={td}>
+                  <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                    <input style={{ ...inp, flex: 1 }} defaultValue={p.carpeta_onedrive || ""} disabled={!esAdmin} placeholder="Pega la liga de la carpeta del proveedor…" onBlur={(e) => esAdmin && e.target.value.trim() !== (p.carpeta_onedrive || "") && guardar(p, { carpeta_onedrive: e.target.value.trim() || null })} />
+                    {p.carpeta_onedrive && <a href={p.carpeta_onedrive} target="_blank" rel="noopener noreferrer" style={{ fontSize: 12, color: "var(--verde)", whiteSpace: "nowrap" }}>abrir ↗</a>}
+                  </div>
+                </td>
               </tr>
             ))}
           </tbody>

@@ -18,7 +18,6 @@ import SelectorFoliosTraslado from "../../../../lib/SelectorFoliosTraslado";
 import { foliosDelContrato, ligarFolios, desligarFolios, estatusFolio, liberarFoliosDeFactura } from "../../../../lib/subrogadosCarga";
 import { foliosTrasladoDelContrato, ligarFoliosTraslado, desligarFoliosTraslado, estatusFolioTraslado, liberarFoliosTrasladoDeFactura } from "../../../../lib/trasladosCarga";
 import { formatCR } from "../../../../lib/formatoCR";
-import { EJERCICIO_ESCANEO_DESDE } from "../../../../lib/ejercicio";
 
 // Prefijo de folio de ingreso por capítulo (igual que en captura).
 const PREFIJO_CAPITULO = { "Integrales": "INT", "Servicios Integrales": "INT", "Área Médica": "AM", "Subrogados": "SS", "Cuadro Básico": "CB", "Compra Emergente": "CE" };
@@ -155,11 +154,6 @@ export default function FacturaEstatusPage() {
   const [mensaje, setMensaje] = useState("");
   const [rol, setRol] = useState(null);              // rol del usuario (para permiso de eliminar)
   const [eliminando, setEliminando] = useState(false);
-  // Escaneo de la factura por vínculo de OneDrive/SharePoint (tabla factura_adjuntos.url)
-  const [adjunto, setAdjunto] = useState(null);      // { url, nombre, subido_at } o null
-  const [editLink, setEditLink] = useState(false);   // mostrar el campo para pegar/cambiar el vínculo
-  const [linkInput, setLinkInput] = useState("");    // texto del vínculo que se está pegando
-  const [guardandoLink, setGuardandoLink] = useState(false);
 
   // Resolución de devolución
   const [accionDev, setAccionDev] = useState(null); // null | 'refactura'
@@ -223,7 +217,7 @@ export default function FacturaEstatusPage() {
   async function cargar() {
     const [rFac, rHist, rAlertas, rDet, rOfi] = await Promise.all([
       supabase.from("facturas").select(
-        "id, created_at, folio_ingreso, folio_proveedor, importe_factura, validacion_ok, diferencia_importe, fecha_factura, periodo_inicio, periodo_fin, vigencia_alerta, estatus_general, estatus_firmas, estatus_pedido_recepcion, cr_contrarecibo, fecha_pago, clave_cbi, centro_costo, numero_pedido, numero_recepcion, capitulo_id, partida_id, contrato_id, proveedor_id, orden_compra, motivo_devolucion, fecha_devolucion, reingresos, anulada, sustituida_por_id, sustituye_a_id, contratos ( numero_interno ), proveedores ( razon_social ), capitulos ( nombre ), partidas ( cuenta_finat, cuenta_prei, centro_costo, nombre )"
+        "id, created_at, folio_ingreso, folio_proveedor, importe_factura, validacion_ok, diferencia_importe, fecha_factura, periodo_inicio, periodo_fin, vigencia_alerta, estatus_general, estatus_firmas, estatus_pedido_recepcion, cr_contrarecibo, fecha_pago, clave_cbi, centro_costo, numero_pedido, numero_recepcion, capitulo_id, partida_id, contrato_id, proveedor_id, orden_compra, motivo_devolucion, fecha_devolucion, reingresos, anulada, sustituida_por_id, sustituye_a_id, contratos ( numero_interno ), proveedores ( razon_social, carpeta_onedrive ), capitulos ( nombre ), partidas ( cuenta_finat, cuenta_prei, centro_costo, nombre )"
       ).eq("id", facturaId).single(),
       supabase.from("factura_estatus_historial").select("circuito, estatus, fecha, usuarios ( nombre )").eq("factura_id", facturaId).order("fecha", { ascending: true }),
       supabase.from("alertas_config").select("circuito, estatus, dias_umbral"),
@@ -239,8 +233,6 @@ export default function FacturaEstatusPage() {
     }
     setFactura(rFac.data);
     setHistorial(rHist.data || []);
-    // Vínculo de la factura escaneada (si la tabla/columna aún no existe, queda en null sin romper)
-    supabase.from("factura_adjuntos").select("url, nombre, subido_at").eq("factura_id", facturaId).maybeSingle().then(({ data }) => setAdjunto(data || null)).catch(() => setAdjunto(null));
     // Semáforo de dictamen (solo facturas sin pagar con contrato); no detiene la pantalla
     if (rFac.data.contrato_id && rFac.data.estatus_general !== "gasto_reflejado" && !rFac.data.anulada)
       cargarContrato(rFac.data.contrato_id).then((d) => setSemDic(semaforoDe(d))).catch(() => setSemDic(null));
@@ -435,28 +427,12 @@ export default function FacturaEstatusPage() {
     await cargar();
   }
 
-  // ---- Escaneo de la factura por vínculo de OneDrive/SharePoint: guardar, abrir, quitar ----
-  // El archivo vive en OneDrive del IMSS; SIGAF guarda nada más la liga (no llena el almacenamiento).
-  const guardarLink = async () => {
-    const url = linkInput.trim();
-    if (!/^https?:\/\//i.test(url)) { setMensaje("Pega un vínculo válido (debe empezar con http:// o https://)."); return; }
-    setGuardandoLink(true); setMensaje("");
-    try {
-      const nuevo = { factura_id: facturaId, url, nombre: null, subido_at: new Date().toISOString() };
-      const { error } = await supabase.from("factura_adjuntos").upsert(nuevo, { onConflict: "factura_id" });
-      if (error) throw new Error(/factura_adjuntos|url|does not exist|relation|column/i.test(error.message) ? "Falta preparar la base: corre las migraciones 103 y 104." : error.message);
-      setAdjunto({ url, nombre: null, subido_at: nuevo.subido_at });
-      setEditLink(false); setLinkInput("");
-    } catch (err) { setMensaje("No se pudo guardar el vínculo: " + err.message); }
-    finally { setGuardandoLink(false); }
-  };
-  const abrirLink = () => { if (adjunto?.url) window.open(adjunto.url, "_blank", "noopener,noreferrer"); };
-  const quitarLink = async () => {
-    if (!window.confirm("¿Quitar el vínculo de la factura escaneada? (El archivo en OneDrive no se borra.)")) return;
-    setMensaje("");
-    const { error } = await supabase.from("factura_adjuntos").delete().eq("factura_id", facturaId);
-    if (error) { setMensaje("No se pudo quitar: " + error.message); return; }
-    setAdjunto(null); setEditLink(false); setLinkInput("");
+  // ---- Factura escaneada: abrir la carpeta del proveedor en OneDrive/SharePoint ----
+  // Cada proveedor tiene UNA carpeta (Catálogos → Proveedores). SIGAF solo la abre
+  // para subir el PDF o para consultarlo; no guarda ninguna liga por factura.
+  const abrirCarpeta = () => {
+    const url = String(factura?.proveedores?.carpeta_onedrive || "").trim();
+    if (/^https?:\/\//i.test(url)) window.open(url, "_blank", "noopener,noreferrer");
   };
 
   if (cargando) return <p style={{ padding: 8 }}>Cargando…</p>;
@@ -481,8 +457,10 @@ export default function FacturaEstatusPage() {
   const nextGen = idxGen >= 0 && idxGen < FLUJO_GENERAL.length - 1 ? FLUJO_GENERAL[idxGen + 1] : null;
   const capNombre = factura.capitulos?.nombre;
   const sinAdminContrato = capNombre === "Compra Emergente";
-  // El escaneo de factura aplica desde el ejercicio 2027 (por fecha de captura) y no en Compra Emergente.
-  const aplicaEscaneo = capNombre !== "Compra Emergente" && Number(String(factura.created_at || "").slice(0, 4)) >= EJERCICIO_ESCANEO_DESDE;
+  // La factura escaneada (abrir la carpeta del proveedor en OneDrive) aplica a todo capítulo menos Compra Emergente.
+  const aplicaEscaneo = capNombre !== "Compra Emergente";
+  const carpetaProv = String(factura.proveedores?.carpeta_onedrive || "").trim();
+  const puedeConfigCarpeta = rol === "jefe_presupuesto" || rol === "jefa_finanzas";
   const flujoFirmas = flujoFirmasDe(capNombre); // circuito corto en CE (sin admin de contrato)
   const bloqueoOoad = nextGen === "enviada_ooad" && !puedeEnviarOoad(factura.estatus_firmas, generaPR ? factura.estatus_pedido_recepcion : "generado", capNombre);
 
@@ -580,45 +558,35 @@ export default function FacturaEstatusPage() {
         <div style={{ gridColumn: "1 / -1" }}><Link href={`/facturas/${factura.id}/detalle`}>Ver / capturar detalle de servicios →</Link></div>
       </div>
 
-      {/* Factura escaneada (vínculo de OneDrive) — desde el ejercicio 2027, menos Compra Emergente */}
+      {/* Factura escaneada — abre la carpeta del proveedor en OneDrive (subir / consultar) */}
       {aplicaEscaneo && (
         <div style={{ background: "var(--blanco)", border: "1px solid var(--borde)", borderRadius: 10, padding: "14px 16px", margin: "12px 0" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-            <h2 style={{ fontSize: 15, margin: 0 }}>📄 Factura escaneada</h2>
-            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-              {adjunto && !editLink ? (
-                <>
-                  <button className="boton secundario" style={{ fontSize: 13, borderColor: "var(--verde)", color: "var(--verde-oscuro)" }} onClick={abrirLink}>📄 Ver factura ↗</button>
-                  {puedeEditar && <button className="boton secundario" style={{ fontSize: 13 }} onClick={() => { setLinkInput(adjunto.url || ""); setEditLink(true); }}>Cambiar</button>}
-                  {puedeEditar && <button className="boton secundario" style={{ fontSize: 13, color: "var(--rojo)" }} onClick={quitarLink}>Quitar</button>}
-                </>
-              ) : !puedeEditar && !adjunto ? (
-                <span style={{ fontSize: 13, color: "var(--texto-suave)" }}>Sin vínculo</span>
-              ) : null}
+            <div>
+              <h2 style={{ fontSize: 15, margin: 0 }}>📄 Factura escaneada</h2>
+              <div style={{ fontSize: 12, color: "var(--texto-suave)", marginTop: 2 }}>
+                Carpeta de <strong>{factura.proveedores?.razon_social || "el proveedor"}</strong> en OneDrive.
+              </div>
             </div>
+            {carpetaProv && (
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                <button className="boton" style={{ fontSize: 13 }} onClick={abrirCarpeta}>📤 Subir a OneDrive ↗</button>
+                <button className="boton secundario" style={{ fontSize: 13, borderColor: "var(--verde)", color: "var(--verde-oscuro)" }} onClick={abrirCarpeta}>📂 Abrir carpeta ↗</button>
+              </div>
+            )}
           </div>
-          {puedeEditar && (!adjunto || editLink) ? (
-            <div style={{ marginTop: 8 }}>
-              <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
-                <input
-                  value={linkInput}
-                  onChange={(e) => setLinkInput(e.target.value)}
-                  placeholder="Pega aquí el vínculo de OneDrive de la factura"
-                  style={{ flex: 1, minWidth: 240, padding: "8px 10px", border: "1px solid var(--borde)", borderRadius: 8, fontSize: 13 }}
-                  onKeyDown={(e) => { if (e.key === "Enter") guardarLink(); }}
-                />
-                <button className="boton" style={{ fontSize: 13 }} disabled={guardandoLink || !linkInput.trim()} onClick={guardarLink}>{guardandoLink ? "Guardando…" : "Guardar vínculo"}</button>
-                {editLink && <button className="boton secundario" style={{ fontSize: 13 }} onClick={() => { setEditLink(false); setLinkInput(""); }}>Cancelar</button>}
-              </div>
-              <div style={{ fontSize: 12, color: "var(--texto-suave)", marginTop: 6 }}>
-                Sube el PDF a OneDrive, dale <strong>“Copiar vínculo”</strong> y pégalo aquí. El archivo se queda en OneDrive del IMSS; SIGAF solo guarda la liga para consultarla.
-              </div>
+          {carpetaProv ? (
+            <div style={{ fontSize: 12, color: "var(--texto-suave)", marginTop: 8 }}>
+              Ambos botones abren la carpeta del proveedor en OneDrive del IMSS. Sube o busca el PDF con el folio <strong>{factura.folio_ingreso}</strong> como nombre para ubicarlo fácil.
             </div>
-          ) : adjunto ? (
-            <div style={{ fontSize: 12.5, color: "var(--texto-suave)", marginTop: 6, wordBreak: "break-all" }}>
-              🔗 {adjunto.url}{adjunto.subido_at ? ` · ${new Date(adjunto.subido_at).toLocaleDateString("es-MX")}` : ""}
+          ) : (
+            <div style={{ fontSize: 12.5, color: "var(--ambar)", marginTop: 8 }}>
+              Este proveedor aún no tiene carpeta de OneDrive configurada.{" "}
+              {puedeConfigCarpeta
+                ? <Link href="/catalogos" style={{ color: "var(--verde)" }}>Configúrala en Catálogos → Proveedores →</Link>
+                : "Pídele a Presupuesto que la configure en Catálogos → Proveedores."}
             </div>
-          ) : null}
+          )}
         </div>
       )}
 
