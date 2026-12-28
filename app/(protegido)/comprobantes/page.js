@@ -21,7 +21,7 @@ import { leerDispoIMKK022, guardarLoteDispo, totalesDispo } from "../../../lib/d
 import { cargarDatosDictamenes, revisarDictamenes, guardarDictamenes, aGuardar } from "../../../lib/dictamenesCarga";
 import RevisionDictamenes from "../../../lib/RevisionDictamenes";
 import { esCDSMS, leerCDSMS, esAvanceSMS, leerAvanceSMS } from "../../../lib/subrogados";
-import { cargarDatosFolios, prepararFolios, guardarFolios } from "../../../lib/subrogadosCarga";
+import { cargarDatosFolios, prepararFolios, guardarFolios, retirarFolios } from "../../../lib/subrogadosCarga";
 import { esSCACE, gridSCACE, leerSCACE, cargarTraslados, resumenCarga, guardarTraslados, ETIQUETA_ESTADO } from "../../../lib/traslados";
 
 const money = (n) => (Number(n) || 0).toLocaleString("es-MX", { style: "currency", currency: "MXN" });
@@ -50,15 +50,16 @@ export default function ComprobantesPage() {
   const [ok, setOk] = useState("");
   const [res, setRes] = useState(null);
   const [marcadas, setMarcadas] = useState({});
+  const [quitarDesap, setQuitarDesap] = useState(false); // cancelar folios que CD_SMS ya no trae
   const [tab, setTab] = useState("bandeja");
   const [busca, setBusca] = useState("");
 
   const procesar = async () => {
-    setProcesando(true); setError(""); setOk(""); setRes(null); setMarcadas({});
+    setProcesando(true); setError(""); setOk(""); setRes(null); setMarcadas({}); setQuitarDesap(false);
     try {
       // 1) Leer y reconocer cada archivo
       // PDF → dictamen IMKK036 · Excel → N_AP (1043/4002/4007/1013) o disponibilidad IMKK022
-      const leidos = [], pdfs = [], dispo = [], folFilas = [], trasFilas = [];
+      const leidos = [], pdfs = [], dispo = [], folFilas = [], folAvisos = [], trasFilas = [];
       for (const file of archivos) {
         if (/\.pdf$/i.test(file.name)) { pdfs.push(file); leidos.push({ nombre: file.name, tipo: "imkk036" }); continue; }
         // Folios de subrogados: CD_SMS (CSV dentro de la página del sistema)
@@ -75,7 +76,7 @@ export default function ComprobantesPage() {
         // Folios de subrogados: Excel del Avance SMS (historial con número de factura)
         if (esAvanceSMS(wb)) {
           const l = leerAvanceSMS(wb);
-          folFilas.unshift(...l.filas); leidos.push({ nombre: file.name, tipo: "avance_sms", n: l.filas.length }); continue;
+          folFilas.unshift(...l.filas); folAvisos.push(...l.avisos); leidos.push({ nombre: file.name, tipo: "avance_sms", n: l.filas.length }); continue;
         }
         const grid = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: "", raw: true });
         // Traslados de pacientes: SCACE "Gastos TP por Unidad" (se guarda sin NSS ni nombres)
@@ -97,12 +98,11 @@ export default function ComprobantesPage() {
       const dispoCortes = [...porFecha.values()].sort((a, b) => a.fecha.localeCompare(b.fecha));
       // Dictámenes
       const dict = pdfs.length ? await revisarDictamenes(pdfs, await cargarDatosDictamenes()) : [];
-      // Folios: si el mismo folio+estudio viene en el Excel y en CD_SMS, se juntan (el Excel aporta la factura)
+      // Folios: se juntan los archivos y se comparan con SIGAF (el Excel manda sobre CD_SMS; ver lib/subrogadosConciliar.js)
       let folios = null;
       if (folFilas.length) {
-        const porClave = new Map();
-        for (const f of folFilas) porClave.set(f.clave, { ...(porClave.get(f.clave) || {}), ...Object.fromEntries(Object.entries(f).filter(([, v]) => v !== null && v !== "")) });
-        folios = prepararFolios([...porClave.values()], await cargarDatosFolios());
+        const limpias = folFilas.map((f) => Object.fromEntries(Object.entries(f).filter(([, v]) => v !== null && v !== "")));
+        folios = { ...prepararFolios(limpias, await cargarDatosFolios()), avisos: folAvisos };
       }
       // Traslados: si el mismo folio viene en dos archivos, se queda el del último
       let traslados = null;
@@ -206,6 +206,8 @@ export default function ComprobantesPage() {
       if (res.folios?.items.length) {
         const n = await guardarFolios(res.folios.items, (t) => setOk(t));
         partes.push(`${n} folios de subrogados`);
+        const quitar = [...res.folios.retirar, ...(quitarDesap ? res.folios.desaparecidos.map((f) => ({ clave: f.clave, facturado: false, motivo: `Ya no aparece en CD_SMS (corte ${fechaTxt(res.folios.corteCD)})` })) : [])];
+        if (quitar.length) partes.push(`${await retirarFolios(quitar)} folios repetidos o eliminados pasaron a cancelados`);
       }
       if (res.traslados?.filas.length) {
         const n = await guardarTraslados(res.traslados.filas, res.traslados.contratos, (t) => setOk(t));
@@ -370,7 +372,26 @@ export default function ComprobantesPage() {
                   <div style={{ columns: 2, marginTop: 4 }}>{Object.entries(res.folios.facturasNoEncontradas).map(([k, v]) => <div key={k}>{k}: {money(v)}</div>)}</div>
                 </details>
               )}
-              <div style={{ marginTop: 6 }}><strong>Devengo por contrato</strong> (folios sin factura): {Object.entries(res.folios.devengo).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${money(v)}`).join(" · ") || "ninguno"}</div>
+              {res.folios.avisos.map((t) => <div key={t} style={{ color: "#b7791f", marginTop: 4 }}>{t}</div>)}
+              {[
+                ["retirar", "renglón(es) viejos que se van a cancelar porque el archivo trae la versión nueva", (f) => `${f.folio} · ${money(f.importe)}`],
+                ["respetados", "folio(s) que ya estaban cancelados en SIGAF y se quedan así", (f) => `${f.folio} · ${f.estudio || ""}`],
+                ["dobles", "folio(s) que se cuentan dos veces: revísalos", (f) => `${f.folio} · ${money(f.importe)} · ${f.contratos.join(" y ")}`],
+                ["revisar", "folio(s) facturados que no cuadran con el archivo: no se cambian", (f) => `${f.folio} · ${f.contrato} · ${money(f.importe)} · ${f.motivo}`],
+                ["noVienen", "folio(s) en devengo que ya no vienen en el Excel: se quedan como están", (f) => `${f.folio} · ${money(f.importe)}`],
+              ].filter(([k]) => res.folios[k].length > 0).map(([k, texto, linea]) => (
+                <details key={k} style={{ marginTop: 4 }}>
+                  <summary style={{ cursor: "pointer", color: k === "respetados" ? "var(--texto-suave)" : "#b7791f" }}>{res.folios[k].length} {texto}</summary>
+                  <div style={{ columns: 2, marginTop: 4 }}>{res.folios[k].map((f, i) => <div key={i}>{linea(f)}</div>)}</div>
+                </details>
+              ))}
+              {res.folios.desaparecidos.length > 0 && (
+                <div style={{ marginTop: 6 }}>
+                  <label><input type="checkbox" checked={quitarDesap} onChange={(e) => setQuitarDesap(e.target.checked)} /> Cancelar {res.folios.desaparecidos.length} folio(s) en devengo que CD_SMS ya no trae ({money(res.folios.desaparecidos.reduce((s, f) => s + (Number(f.importe) || 0), 0))}). Márcalo solo si el archivo es el completo.</label>
+                  <details><summary style={{ cursor: "pointer" }}>Ver folios</summary><div style={{ columns: 2 }}>{res.folios.desaparecidos.map((f) => <div key={f.clave}>{f.folio} · {money(f.importe)} · {f.estudio}</div>)}</div></details>
+                </div>
+              )}
+              <div style={{ marginTop: 6 }}><strong>Devengo por contrato</strong> (antes → después): {[...new Set([...Object.keys(res.folios.devengoAntes), ...Object.keys(res.folios.devengo)])].sort((a, b) => (res.folios.devengo[b] || 0) - (res.folios.devengo[a] || 0)).map((k) => { const a = res.folios.devengoAntes[k] || 0, b = res.folios.devengo[k] || 0; return a === b ? `${k} ${money(b)}` : `${k} ${money(a)} → ${money(b)}`; }).join(" · ") || "ninguno"}</div>
             </div>
           )}
 
