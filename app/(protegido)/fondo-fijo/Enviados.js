@@ -10,6 +10,11 @@ import { formatCR } from "../../../lib/formatoCR";
 import DetalleGasto from "./DetalleGasto";
 import { folioOficio } from "./Reembolsos";
 
+// Carpeta de OneDrive donde se suben los PDFs escaneados de los reembolsos (UNA sola para todos).
+// SIGAF solo abre la carpeta; el PDF se nombra con el número de solicitud para ubicarlo. Ya no se
+// sube a SIGAF (no gasta almacenamiento). Para cambiarla, edita esta liga.
+const CARPETA_REEMBOLSOS = "https://imssmx-my.sharepoint.com/personal/gabriel_zacariasg_imss_gob_mx/_layouts/15/onedrive.aspx?id=%2Fpersonal%2Fgabriel_zacariasg_imss_gob_mx%2FDocuments%2FReembolsos";
+
 export default function Enviados({ gastos, reembolsos, recargar }) {
   const [comps, setComps] = useState([]);
   const [msg, setMsg] = useState(null);
@@ -18,10 +23,6 @@ export default function Enviados({ gastos, reembolsos, recargar }) {
   const [cancelados, setCancelados] = useState(false);
   const [abierto, setAbierto] = useState(null);     // relación expandida (ver sus pliegos)
   const [verDetalle, setVerDetalle] = useState(null);
-  const [verPdf, setVerPdf] = useState(null);       // { url, nombre } del escaneo que se está viendo
-  const [subiendo, setSubiendo] = useState(null);   // id del reembolso cuyo PDF se está subiendo
-  const archivoEsc = useRef(null);                  // input de archivo (escaneo)
-  const targetEsc = useRef(null);                   // reembolso al que se le adjunta
   const compsDe = (r) => gastos.filter((g) => g.reembolso_id === r.id && !g.anulado);
   // Comprobantes del fondo fijo: no_proveedor es exactamente "49051". Se usa eq (no ilike '%49051'),
   // para que aproveche el índice idx_comprob_ooad_prov; con el comodín inicial escaneaba toda la tabla
@@ -100,40 +101,10 @@ export default function Enviados({ gastos, reembolsos, recargar }) {
     setMsg(error ? { error: true, t: error.message } : { t: `${r.solicitud}: referencia de pago ${val ? `guardada (${val})` : "borrada"}.` });
     if (!error) { setCheques((s) => { const n = { ...s }; delete n[r.id]; return n; }); await recargar(); }
   };
-  // ---- Escaneo (PDF) del reembolso: subir, ver y quitar (bucket 'reembolsos') ----
-  const pedirArchivo = (r) => { targetEsc.current = r; archivoEsc.current?.click(); };
-  const subirEscaneo = async (e) => {
-    const file = e.target.files?.[0]; e.target.value = "";
-    const r = targetEsc.current;
-    if (!file || !r) return;
-    setSubiendo(r.id); setMsg(null);
-    try {
-      const ext = (file.name.split(".").pop() || "pdf").toLowerCase();
-      const path = `${r.id}/${Date.now()}.${ext}`;
-      if (r.escaneo_path) await supabase.storage.from("reembolsos").remove([r.escaneo_path]);
-      const { error: eUp } = await supabase.storage.from("reembolsos").upload(path, file, { upsert: true, contentType: file.type || undefined });
-      if (eUp) throw new Error(/bucket|not found/i.test(eUp.message) ? "Falta crear el almacenamiento: corre la migración 102." : eUp.message);
-      const { error: eU } = await supabase.from("ff_reembolsos").update({ escaneo_path: path, escaneo_nombre: file.name, escaneo_subido_at: new Date().toISOString() }).eq("id", r.id);
-      if (eU) throw new Error(/escaneo_/i.test(eU.message) ? "Falta la columna del escaneo: corre la migración 102." : eU.message);
-      await recargar();
-      setMsg({ t: `${r.solicitud}: PDF adjuntado (${file.name}).` });
-    } catch (err) { setMsg({ error: true, t: err.message }); }
-    finally { setSubiendo(null); }
-  };
-  const verEscaneo = async (r) => {
-    setMsg(null);
-    const { data, error } = await supabase.storage.from("reembolsos").createSignedUrl(r.escaneo_path, 3600);
-    if (error) { setMsg({ error: true, t: error.message }); return; }
-    setVerPdf({ url: data.signedUrl, nombre: r.escaneo_nombre || "documento", solicitud: r.solicitud });
-  };
-  const quitarEscaneo = async (r) => {
-    if (!window.confirm(`¿Quitar el PDF de ${r.solicitud}?`)) return;
-    setMsg(null);
-    if (r.escaneo_path) await supabase.storage.from("reembolsos").remove([r.escaneo_path]);
-    const { error } = await supabase.from("ff_reembolsos").update({ escaneo_path: null, escaneo_nombre: null, escaneo_subido_at: null }).eq("id", r.id);
-    setMsg(error ? { error: true, t: error.message } : { t: `${r.solicitud}: PDF quitado.` });
-    if (!error) await recargar();
-  };
+  // ---- Escaneo (PDF) del reembolso: se sube/consulta en la carpeta "Reembolsos" de OneDrive ----
+  // Ya NO se sube a SIGAF (no gasta almacenamiento). SIGAF solo abre la carpeta; el PDF se nombra
+  // con el número de solicitud para ubicarlo.
+  const abrirReembolsos = () => window.open(CARPETA_REEMBOLSOS, "_blank", "noopener,noreferrer");
   const cancelar = async (r) => {
     if (!window.confirm(`¿Cancelar ${r.solicitud}? Sus comprobantes vuelven a quedar por reembolsar.`)) return;
     const { error } = await supabase.rpc("ff_cancelar_reembolso", { p_id: r.id });
@@ -149,6 +120,10 @@ export default function Enviados({ gastos, reembolsos, recargar }) {
         <span style={{ fontSize: 12, color: "var(--texto-suave)" }}>El CR y el pago salen de los reportes cargados en "Cargar reportes" (hoy hay {new Set(comps.map((c) => c.cbte)).size}) y se guardan solos; los que no cuadran quedan con botón <strong>Guardar CR</strong> para revisar. La <strong>referencia de pago (cheque)</strong> se captura a mano: abre la fila (▸) y escríbela.</span>
       </div>
       <Mensaje msg={msg} />
+      <div style={{ fontSize: 12.5, color: "var(--verde-oscuro)", marginBottom: 10, background: "var(--verde-claro)", border: "1px solid var(--verde-oscuro)", borderRadius: 8, padding: "8px 12px", display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+        <span>📂 Los PDF escaneados de los reembolsos se suben a la carpeta <strong>Reembolsos</strong> en OneDrive (ya no en SIGAF, para no gastar espacio). Nómbralos con el <strong>número de solicitud</strong>.</span>
+        <button className="boton secundario" style={{ ...miniBtn, borderColor: "var(--verde)", color: "var(--verde-oscuro)" }} onClick={abrirReembolsos}>Abrir carpeta ↗</button>
+      </div>
       <table className="ff-enviados" style={{ width: "100%", borderCollapse: "collapse" }}>
         <thead>
           <tr>
@@ -212,11 +187,7 @@ export default function Enviados({ gastos, reembolsos, recargar }) {
                 </td>
                 <td style={{ ...tdm, whiteSpace: "nowrap" }}>
                   <div style={{ display: "flex", gap: 4, justifyContent: "flex-end", flexWrap: "wrap" }}>
-                    {r.escaneo_path
-                      ? <><button className="boton secundario" style={{ ...miniBtn, borderColor: "var(--verde)", color: "var(--verde-oscuro)" }} onClick={() => verEscaneo(r)}>📄 Ver PDF</button>
-                         {r.estatus !== "cancelado" && <button className="boton secundario" style={miniBtn} disabled={subiendo === r.id} onClick={() => pedirArchivo(r)} title="Reemplazar PDF">{subiendo === r.id ? "…" : "⟳"}</button>}
-                         {r.estatus !== "cancelado" && <button className="boton secundario" style={{ ...miniBtn, color: "var(--rojo)" }} onClick={() => quitarEscaneo(r)} title="Quitar PDF">🗑</button>}</>
-                      : r.estatus !== "cancelado" && <button className="boton secundario" style={miniBtn} disabled={subiendo === r.id} onClick={() => pedirArchivo(r)}>{subiendo === r.id ? "Subiendo…" : "📎 Adjuntar PDF"}</button>}
+                    <button className="boton secundario" style={{ ...miniBtn, borderColor: "var(--verde)", color: "var(--verde-oscuro)" }} onClick={abrirReembolsos} title="Abrir la carpeta Reembolsos en OneDrive (sube/consulta el PDF con el número de solicitud)">📂 OneDrive ↗</button>
                     {r.numero != null && r.estatus !== "cancelado" && r.origen === "sigaf" && <button className="boton secundario" style={miniBtn} onClick={() => verFormatos(r)}>Formatos</button>}
                     {c?.nuevo && !r.cr && <button className="boton secundario" style={miniBtn} onClick={() => guardarCR(r, c.cbte)}>Guardar CR</button>}
                     {r.estatus !== "cancelado" && r.origen === "sigaf" && <button className="boton secundario" style={miniBtn} onClick={() => cancelar(r)}>Cancelar</button>}
@@ -271,21 +242,7 @@ export default function Enviados({ gastos, reembolsos, recargar }) {
         </tbody>
       </table>
       <style>{`.ff-enviados > tbody > tr:hover{background:color-mix(in srgb, var(--verde) 6%, transparent);}`}</style>
-      <input ref={archivoEsc} type="file" accept="application/pdf,image/*" style={{ display: "none" }} onChange={subirEscaneo} />
       {verDetalle && <DetalleGasto gasto={verDetalle.g} reembolso={verDetalle.r} onClose={() => setVerDetalle(null)} />}
-      {verPdf && (
-        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.5)", zIndex: 1000, display: "flex", flexDirection: "column", padding: 16 }} onClick={(e) => { if (e.target === e.currentTarget) setVerPdf(null); }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 12, background: "var(--blanco)", borderRadius: "10px 10px 0 0", padding: "10px 14px" }}>
-            <div style={{ display: "flex", flexDirection: "column", minWidth: 0, flex: 1 }}>
-              <span style={{ fontSize: 11, color: "var(--texto-suave)", textTransform: "uppercase", letterSpacing: ".04em" }}>Escaneo del reembolso {verPdf.solicitud}</span>
-              <span style={{ fontSize: 14, fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{verPdf.nombre}</span>
-            </div>
-            <a className="boton secundario" href={verPdf.url} target="_blank" rel="noreferrer" style={{ textDecoration: "none" }}>Abrir en pestaña ↗</a>
-            <button className="boton" onClick={() => setVerPdf(null)}>Cerrar</button>
-          </div>
-          <iframe title="Escaneo del reembolso" src={verPdf.url} style={{ flex: 1, width: "100%", border: "none", borderRadius: "0 0 10px 10px", background: "#fff" }} />
-        </div>
-      )}
     </div>
   );
 }
