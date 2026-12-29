@@ -14,7 +14,6 @@ import OficioDevolucionPliego from "../../../lib/OficioDevolucionPliego";
 
 // Folio del oficio de devolución (JF). Por ahora se teclea el número; más adelante
 // lo asignará el Minutario. Las partes fijas del folio van prellenadas.
-const JF_PREFIJO = "010102/610200/JF";
 const PLAZA_DEFAULT = 'OP. NOM. ORD. EST "A"';
 
 const VACIO = { folio: "", fecha: "", matricula: "", tc: "", gj: "", calidad: "", folioChofer: "", destino: "", unidad: "", salida: "", llegada: "", salidaDestino: "", regreso: "", importe: "", casetas: "", boletos: "", anticipo: "", motivo: "", infarto: "NO", paciente: "", tp01: "", recibido: "", pago: "" };
@@ -37,7 +36,6 @@ export default function Pliegos({ gastos, precarga, comisionados, reembolsos = [
   // Devolución del pliego (oficio JF a Servicios Generales)
   const [devolviendo, setDevolviendo] = useState(null); // pliego al que se le captura la devolución
   const [devInc, setDevInc] = useState("");   // incidencias (una por renglón)
-  const [devFolio, setDevFolio] = useState(""); // número del folio JF (solo el número)
   const [devPlaza, setDevPlaza] = useState(PLAZA_DEFAULT);
   const [oficioDev, setOficioDev] = useState(null); // pliego cuyo oficio de devolución se está viendo/imprimiendo
   const [jefeSG, setJefeSG] = useState(null); // jefe de Servicios Generales (destinatario fijo)
@@ -116,12 +114,20 @@ export default function Pliegos({ gastos, precarga, comisionados, reembolsos = [
     await recargar();
   };
   // ---- Devolución del pliego a Servicios Generales (oficio JF) ----
-  const abrirDevolver = (g) => { setMsg(null); setDevInc(""); setDevFolio(""); setDevPlaza(PLAZA_DEFAULT); setDevolviendo(g); };
+  const abrirDevolver = (g) => { setMsg(null); setDevInc(""); setDevPlaza(PLAZA_DEFAULT); setDevolviendo(g); };
   const guardarDevolucion = async () => {
     if (!devInc.trim()) { setMsg({ error: true, t: "Captura al menos una incidencia." }); return; }
     const g = devolviendo;
-    const folio = devFolio.trim() ? `${JF_PREFIJO}${devFolio.trim()}/${g.anio}` : null;
     setOcupado(true); setMsg(null);
+    // Folio AUTOMÁTICO del minutario (010102/610200/JF####/año) — ya no se teclea.
+    const jefe = jefeSG ? `${jefeSG.cargo ? jefeSG.cargo + " " : ""}${jefeSG.nombre}` : "Jefatura de Servicios Generales";
+    const { data: fol, error: eFol } = await supabase.rpc("fn_minutario_tomar", {
+      p_oficina: "Departamento de Finanzas", p_destinatario: jefe, p_area: jefeSG?.jefatura || "Servicios Generales",
+      p_asunto: `Devolución del pliego de comisión ${g.folio}/${g.anio}${g.persona ? ` (${g.persona})` : ""}`,
+      p_origen: "devolucion_pliego", p_referencia: `${g.folio}/${g.anio}`, p_elaboro: null,
+    });
+    if (eFol) { setOcupado(false); setMsg({ error: true, t: /fn_minutario_tomar|function|does not exist/i.test(eFol.message) ? "Falta el minutario: corre las migraciones 113 y 114." : eFol.message }); return; }
+    const folio = (Array.isArray(fol) ? fol[0] : fol)?.folio || null;
     const patch = { devuelto: true, devolucion_folio: folio, devolucion_fecha: hoyLocal(), devolucion_incidencias: devInc.trim(), devolucion_plaza: devPlaza.trim() || null, actualizado_at: new Date().toISOString() };
     const { error } = await supabase.from("ff_gastos").update(patch).eq("id", g.id);
     setOcupado(false);
@@ -129,7 +135,7 @@ export default function Pliegos({ gastos, precarga, comisionados, reembolsos = [
     setDevolviendo(null);
     await recargar();
     setOficioDev({ ...g, ...patch });
-    setMsg({ t: `Pliego ${g.folio} devuelto a Servicios Generales. Imprime su oficio.` });
+    setMsg({ t: `Pliego ${g.folio} devuelto a Servicios Generales. Folio de oficio: ${folio || "—"}.` });
   };
   const reingresar = async (g) => {
     if (!window.confirm(`¿Reingresar el pliego ${g.folio}? Vuelve a la Bandeja de pago (se conserva el registro de su devolución).`)) return;
@@ -415,17 +421,8 @@ export default function Pliegos({ gastos, precarga, comisionados, reembolsos = [
             <label><span style={et}>Incidencias (una por renglón)</span>
               <textarea style={{ ...inp, minHeight: 110, fontFamily: "inherit", resize: "vertical" }} value={devInc} onChange={(e) => setDevInc(e.target.value)} placeholder={"En pliego falta fecha en certificaciones del origen de salida de la comisión.\nFalta firma del comisionado."} />
             </label>
-            <div style={rejilla(150)}>
-              <label><span style={et}>Folio del oficio (JF)</span>
-                <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                  <span style={{ fontSize: 12, color: "var(--texto-suave)", whiteSpace: "nowrap" }}>…/JF</span>
-                  <input style={{ ...inp, width: 80 }} inputMode="numeric" value={devFolio} onChange={(e) => setDevFolio(e.target.value.replace(/\D/g, ""))} placeholder="180" />
-                  <span style={{ fontSize: 12, color: "var(--texto-suave)", whiteSpace: "nowrap" }}>/{devolviendo.anio}</span>
-                </div>
-              </label>
-              <label><span style={et}>Plaza del comisionado</span><input style={inp} value={devPlaza} onChange={(e) => setDevPlaza(e.target.value)} /></label>
-            </div>
-            <div style={{ fontSize: 11.5, color: "var(--texto-suave)" }}>El folio JF por ahora se teclea; más adelante lo asignará el Minutario.</div>
+            <label><span style={et}>Plaza del comisionado</span><input style={inp} value={devPlaza} onChange={(e) => setDevPlaza(e.target.value)} /></label>
+            <div style={{ fontSize: 11.5, color: "var(--texto-suave)" }}>El folio del oficio (JF) se asigna <strong>automáticamente</strong> desde el minutario al generarlo.</div>
             <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
               <button className="boton secundario" onClick={() => setDevolviendo(null)} disabled={ocupado}>Cancelar</button>
               <button className="boton" onClick={guardarDevolucion} disabled={ocupado || !devInc.trim()}>{ocupado ? "Guardando…" : "Devolver y generar oficio"}</button>
