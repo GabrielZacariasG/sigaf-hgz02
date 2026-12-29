@@ -10,6 +10,12 @@ import { claveGasto, deducirImportes, hoyLocal, mesDeFecha, money, pliegoParaFil
 import { Mensaje, chico, dos, et, fCorta, iconoBtn, inp, miniBtn, pestana, pill, rejilla, tarjeta, td, tdm, th, titulo } from "./comun";
 import DetalleGasto from "./DetalleGasto";
 import ReciboPliego from "../../../lib/ReciboPliego";
+import OficioDevolucionPliego from "../../../lib/OficioDevolucionPliego";
+
+// Folio del oficio de devolución (JF). Por ahora se teclea el número; más adelante
+// lo asignará el Minutario. Las partes fijas del folio van prellenadas.
+const JF_PREFIJO = "010102/610200/JF";
+const PLAZA_DEFAULT = 'OP. NOM. ORD. EST "A"';
 
 const VACIO = { folio: "", fecha: "", matricula: "", tc: "", gj: "", calidad: "", folioChofer: "", destino: "", unidad: "", salida: "", llegada: "", salidaDestino: "", regreso: "", importe: "", casetas: "", boletos: "", anticipo: "", motivo: "", infarto: "NO", paciente: "", tp01: "", recibido: "", pago: "" };
 const NOMBRE_TABLA = { BASE: "personal de base", OPER: "operativo y Estatuto A", PK: "grupo P/K", JG: "grupo J-G" };
@@ -28,6 +34,17 @@ export default function Pliegos({ gastos, precarga, comisionados, reembolsos = [
   const [filtroPago, setFiltroPago] = useState("todos"); // todos | pagado | pendiente
   const [reciboDe, setReciboDe] = useState(null); // pliego cuyo recibo se está viendo
   const archivo = useRef(null);
+  // Devolución del pliego (oficio JF a Servicios Generales)
+  const [devolviendo, setDevolviendo] = useState(null); // pliego al que se le captura la devolución
+  const [devInc, setDevInc] = useState("");   // incidencias (una por renglón)
+  const [devFolio, setDevFolio] = useState(""); // número del folio JF (solo el número)
+  const [devPlaza, setDevPlaza] = useState(PLAZA_DEFAULT);
+  const [oficioDev, setOficioDev] = useState(null); // pliego cuyo oficio de devolución se está viendo/imprimiendo
+  const [jefeSG, setJefeSG] = useState(null); // jefe de Servicios Generales (destinatario fijo)
+  useEffect(() => {
+    supabase.from("jefes_servicio").select("nombre, cargo, jefatura").ilike("jefatura", "%general%").eq("activo", true).limit(1)
+      .then(({ data }) => { if (data?.length) setJefeSG(data[0]); });
+  }, []);
   const pliegos = useMemo(() => gastos.filter((g) => g.tipo === "PLIEGO" && !g.anulado), [gastos]);
   const capturados = useMemo(() => pliegos.filter((g) => g.id !== enEdicion).map(pliegoParaFiltro), [pliegos, enEdicion]);
   const persona = comisionados.find((c) => c.matricula === p.matricula);
@@ -98,6 +115,29 @@ export default function Pliegos({ gastos, precarga, comisionados, reembolsos = [
     if (error) { setMsg({ error: true, t: error.message }); return; }
     await recargar();
   };
+  // ---- Devolución del pliego a Servicios Generales (oficio JF) ----
+  const abrirDevolver = (g) => { setMsg(null); setDevInc(""); setDevFolio(""); setDevPlaza(PLAZA_DEFAULT); setDevolviendo(g); };
+  const guardarDevolucion = async () => {
+    if (!devInc.trim()) { setMsg({ error: true, t: "Captura al menos una incidencia." }); return; }
+    const g = devolviendo;
+    const folio = devFolio.trim() ? `${JF_PREFIJO}${devFolio.trim()}/${g.anio}` : null;
+    setOcupado(true); setMsg(null);
+    const patch = { devuelto: true, devolucion_folio: folio, devolucion_fecha: hoyLocal(), devolucion_incidencias: devInc.trim(), devolucion_plaza: devPlaza.trim() || null, actualizado_at: new Date().toISOString() };
+    const { error } = await supabase.from("ff_gastos").update(patch).eq("id", g.id);
+    setOcupado(false);
+    if (error) { setMsg({ error: true, t: /devuelto|devolucion_/i.test(error.message) ? "Falta preparar la base: corre la migración 112." : error.message }); return; }
+    setDevolviendo(null);
+    await recargar();
+    setOficioDev({ ...g, ...patch });
+    setMsg({ t: `Pliego ${g.folio} devuelto a Servicios Generales. Imprime su oficio.` });
+  };
+  const reingresar = async (g) => {
+    if (!window.confirm(`¿Reingresar el pliego ${g.folio}? Vuelve a la Bandeja de pago (se conserva el registro de su devolución).`)) return;
+    setMsg(null);
+    const { error } = await supabase.from("ff_gastos").update({ devuelto: false, actualizado_at: new Date().toISOString() }).eq("id", g.id);
+    setMsg(error ? { error: true, t: error.message } : { t: `Pliego ${g.folio} reingresado a la Bandeja de pago.` });
+    if (!error) await recargar();
+  };
   // Mandar los seleccionados a "Armar reembolso" ya marcados.
   const irAReembolso = () => {
     const ids = Object.keys(sel).filter((id) => sel[id]);
@@ -126,26 +166,29 @@ export default function Pliegos({ gastos, precarga, comisionados, reembolsos = [
     } catch (err) { setMsg({ error: true, t: err.message }); }
     setOcupado(false);
   };
-  const nPagados = useMemo(() => pliegos.filter((g) => g.fecha_pago).length, [pliegos]);
-  const nPendientes = pliegos.length - nPagados;
+  const enBandeja = useMemo(() => pliegos.filter((g) => !g.devuelto), [pliegos]);
+  const devueltos = useMemo(() => pliegos.filter((g) => g.devuelto), [pliegos]);
+  const nPagados = useMemo(() => enBandeja.filter((g) => g.fecha_pago).length, [enBandeja]);
+  const nPendientes = enBandeja.length - nPagados;
   const lista = useMemo(() => {
     const k = busca.trim().toUpperCase();
-    let arr = pliegos;
+    let arr = enBandeja;
     if (filtroPago === "pagado") arr = arr.filter((g) => g.fecha_pago);
     else if (filtroPago === "pendiente") arr = arr.filter((g) => !g.fecha_pago);
     if (k) arr = arr.filter((g) => `${g.folio} ${g.persona} ${g.matricula} ${g.destino}`.toUpperCase().includes(k));
     return arr.slice(0, 60);
-  }, [pliegos, busca, filtroPago]);
+  }, [enBandeja, busca, filtroPago]);
   const selCount = Object.values(sel).filter(Boolean).length;
   // Suma en vivo del total de los pliegos seleccionados (en toda la bandeja, no solo lo visible).
-  const selTotal = useMemo(() => pliegos.reduce((s, g) => (sel[g.id] ? s + num(g.total) : s), 0), [pliegos, sel]);
+  const selTotal = useMemo(() => enBandeja.reduce((s, g) => (sel[g.id] ? s + num(g.total) : s), 0), [enBandeja, sel]);
   const ok = !r.avisos.length && !contraRelacion.length;
   return (
     <div>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
         <button style={pestana(vista === "porLlegar")} onClick={() => { setMsg(null); setVista("porLlegar"); }}>Por capturar ({porLlegar.length})</button>
         <button style={pestana(vista === "captura" && !item && !enEdicion)} onClick={nueva}>+ Nueva captura</button>
-        <button style={pestana(vista === "lista")} onClick={() => { setMsg(null); setVista("lista"); }}>Bandeja de pago ({pliegos.length})</button>
+        <button style={pestana(vista === "lista")} onClick={() => { setMsg(null); setVista("lista"); }}>Bandeja de pago ({enBandeja.length})</button>
+        {devueltos.length > 0 && <button style={pestana(vista === "devueltos")} onClick={() => { setMsg(null); setVista("devueltos"); }}>↩ Devueltos ({devueltos.length})</button>}
         <button className="boton secundario" style={{ marginLeft: "auto" }} disabled={ocupado} onClick={() => archivo.current?.click()}>Subir relación de Servicios Generales</button>
         <input ref={archivo} type="file" accept=".xlsx,.xls" style={{ display: "none" }} onChange={subir} />
       </div>
@@ -226,6 +269,7 @@ export default function Pliegos({ gastos, precarga, comisionados, reembolsos = [
                   <div style={{ display: "flex", gap: 4, justifyContent: "flex-end" }}>
                     {g.fecha_pago && <button className="boton secundario" style={miniBtn} onClick={() => setReciboDe(g)}>🧾 Recibo</button>}
                     <button className="boton secundario" style={miniBtn} onClick={() => setVerDetalle(g)}>Ver</button>
+                    {!g.reembolso_id && <button className="boton secundario" style={{ ...miniBtn, borderColor: "var(--ambar)", color: "#92400e" }} onClick={() => abrirDevolver(g)} title="Devolver el pliego a Servicios Generales (genera oficio)">↩ Devolver</button>}
                     {!g.reembolso_id && <><button className="boton secundario" style={iconoBtn} onClick={() => editar(g)} title="Editar">✎</button><button className="boton secundario" style={{ ...iconoBtn, color: "var(--rojo)" }} onClick={() => anular(g)} title="Anular">🗑</button></>}
                   </div>
                 </td>
@@ -233,7 +277,33 @@ export default function Pliegos({ gastos, precarga, comisionados, reembolsos = [
             ))}</tbody>
           </table>
           <style>{`.ff-bandeja tbody tr:nth-child(even){background:color-mix(in srgb, var(--verde) 3%, transparent);} .ff-bandeja tbody tr:hover{background:color-mix(in srgb, var(--verde) 8%, transparent);}`}</style>
-          {pliegos.length > lista.length && <div style={{ fontSize: 12, color: "var(--texto-suave)", marginTop: 6 }}>Se muestran {lista.length}; usa la búsqueda para ver los demás.</div>}
+          {enBandeja.length > lista.length && <div style={{ fontSize: 12, color: "var(--texto-suave)", marginTop: 6 }}>Se muestran {lista.length}; usa la búsqueda para ver los demás.</div>}
+        </div>
+      )}
+      {vista === "devueltos" && (
+        <div style={{ ...tarjeta, overflowX: "auto" }}>
+          <div style={{ fontSize: 12.5, color: "var(--texto-suave)", marginBottom: 8 }}>Pliegos devueltos a Servicios Generales por incidencias. Reimprime su oficio o <strong>reingrésalo</strong> cuando regrese corregido (vuelve a la Bandeja de pago).</div>
+          <table style={{ width: "100%", borderCollapse: "collapse" }}>
+            <thead><tr>{["Folio", "Fecha dev.", "Comisionado", "Oficio JF", "Incidencias", "Acciones"].map((t) => <th key={t} style={th}>{t}</th>)}</tr></thead>
+            <tbody>
+              {devueltos.map((g) => (
+                <tr key={g.id}>
+                  <td style={{ ...tdm, fontWeight: 600, whiteSpace: "nowrap" }}>{g.folio}</td>
+                  <td style={{ ...tdm, whiteSpace: "nowrap" }}>{g.devolucion_fecha ? fCorta(g.devolucion_fecha) : "—"}</td>
+                  <td style={tdm}>{g.persona}</td>
+                  <td style={{ ...tdm, fontSize: 12 }}>{g.devolucion_folio || <span style={{ color: "var(--texto-suave)" }}>sin folio</span>}</td>
+                  <td style={{ ...tdm, fontSize: 12, maxWidth: 320, whiteSpace: "pre-wrap" }}>{g.devolucion_incidencias || "—"}</td>
+                  <td style={{ ...tdm, whiteSpace: "nowrap" }}>
+                    <div style={{ display: "flex", gap: 4, justifyContent: "flex-end" }}>
+                      <button className="boton secundario" style={miniBtn} onClick={() => setOficioDev(g)}>📄 Oficio</button>
+                      <button className="boton secundario" style={{ ...miniBtn, borderColor: "var(--verde)", color: "var(--verde-oscuro)" }} onClick={() => reingresar(g)}>↩ Reingresar</button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+              {!devueltos.length && <tr><td colSpan={6} style={td}>No hay pliegos devueltos.</td></tr>}
+            </tbody>
+          </table>
         </div>
       )}
       {vista === "captura" && item && <div style={{ background: "var(--verde-claro)", color: "var(--verde-oscuro)", borderRadius: 8, padding: "8px 12px", fontSize: 13, marginBottom: 12 }}><strong>{item.folio} precargado</strong> desde {item.fuentes}. Verifica contra el pliego físico y captura las horas. {item.deducido && <em>Importe deducido: {item.deducido}.</em>}</div>}
@@ -335,6 +405,48 @@ export default function Pliegos({ gastos, precarga, comisionados, reembolsos = [
             <ReciboPliego pliego={reciboDe} />
           </div>
           <style>{`@media print { body * { visibility: hidden !important; } .recibo-hoja, .recibo-hoja * { visibility: visible !important; } .recibo-hoja { position: absolute; left: 0; top: 0; width: 100%; } .no-print { display: none !important; } }`}</style>
+        </div>
+      )}
+      {devolviendo && (
+        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.45)", zIndex: 1100, display: "flex", alignItems: "flex-start", justifyContent: "center", padding: "24px 12px", overflow: "auto" }} onClick={(e) => { if (e.target === e.currentTarget) setDevolviendo(null); }}>
+          <div style={{ ...tarjeta, maxWidth: 560, width: "100%", display: "grid", gap: 12 }}>
+            <div style={{ fontSize: 16, fontWeight: 700 }}>↩ Devolver pliego {devolviendo.folio}</div>
+            <div style={{ fontSize: 12.5, color: "var(--texto-suave)" }}>Se genera el oficio de devolución a <strong>Servicios Generales</strong>{jefeSG ? ` (${jefeSG.cargo ? jefeSG.cargo + " " : ""}${jefeSG.nombre})` : ""}. Comisionado: <strong>{devolviendo.persona}</strong>.</div>
+            <label><span style={et}>Incidencias (una por renglón)</span>
+              <textarea style={{ ...inp, minHeight: 110, fontFamily: "inherit", resize: "vertical" }} value={devInc} onChange={(e) => setDevInc(e.target.value)} placeholder={"En pliego falta fecha en certificaciones del origen de salida de la comisión.\nFalta firma del comisionado."} />
+            </label>
+            <div style={rejilla(150)}>
+              <label><span style={et}>Folio del oficio (JF)</span>
+                <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                  <span style={{ fontSize: 12, color: "var(--texto-suave)", whiteSpace: "nowrap" }}>…/JF</span>
+                  <input style={{ ...inp, width: 80 }} inputMode="numeric" value={devFolio} onChange={(e) => setDevFolio(e.target.value.replace(/\D/g, ""))} placeholder="180" />
+                  <span style={{ fontSize: 12, color: "var(--texto-suave)", whiteSpace: "nowrap" }}>/{devolviendo.anio}</span>
+                </div>
+              </label>
+              <label><span style={et}>Plaza del comisionado</span><input style={inp} value={devPlaza} onChange={(e) => setDevPlaza(e.target.value)} /></label>
+            </div>
+            <div style={{ fontSize: 11.5, color: "var(--texto-suave)" }}>El folio JF por ahora se teclea; más adelante lo asignará el Minutario.</div>
+            <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+              <button className="boton secundario" onClick={() => setDevolviendo(null)} disabled={ocupado}>Cancelar</button>
+              <button className="boton" onClick={guardarDevolucion} disabled={ocupado || !devInc.trim()}>{ocupado ? "Guardando…" : "Devolver y generar oficio"}</button>
+            </div>
+          </div>
+        </div>
+      )}
+      {oficioDev && (
+        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.35)", zIndex: 1000, overflow: "auto", padding: "16px 0" }} onClick={(e) => { if (e.target === e.currentTarget) setOficioDev(null); }}>
+          <div className="recibo-modal" style={{ maxWidth: "23cm", margin: "0 auto" }}>
+            <div className="no-print" style={{ position: "sticky", top: 0, zIndex: 2, display: "flex", alignItems: "center", gap: 12, margin: "0 auto 14px", maxWidth: "21.6cm", padding: "10px 14px", background: "var(--blanco)", border: "1px solid var(--borde)", borderRadius: 12, boxShadow: "0 6px 20px rgba(0,0,0,.18)" }}>
+              <div style={{ display: "flex", flexDirection: "column", minWidth: 0, flex: 1 }}>
+                <span style={{ fontSize: 11, color: "var(--texto-suave)", textTransform: "uppercase", letterSpacing: ".04em" }}>Oficio de devolución</span>
+                <span style={{ fontSize: 14, fontWeight: 700, color: "var(--texto)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{oficioDev.folio} · {oficioDev.persona}</span>
+              </div>
+              <button className="boton secundario" onClick={() => setOficioDev(null)}>← Cerrar</button>
+              <button className="boton" onClick={() => window.print()}>🖨️ Imprimir / Guardar PDF</button>
+            </div>
+            <div className="oficio-hoja"><OficioDevolucionPliego pliego={oficioDev} jefe={jefeSG} /></div>
+          </div>
+          <style>{`@media print { body * { visibility: hidden !important; } .oficio-hoja, .oficio-hoja * { visibility: visible !important; } .oficio-hoja { position: absolute; left: 0; top: 0; width: 100%; } .no-print { display: none !important; } }`}</style>
         </div>
       )}
     </div>
