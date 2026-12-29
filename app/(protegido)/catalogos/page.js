@@ -21,6 +21,7 @@ export default function CatalogosPage() {
   const [jefeProv, setJefeProv] = useState([]); // {proveedor_id, jefe_id}
   const [partidas, setPartidas] = useState([]);
   const [capitulos, setCapitulos] = useState([]);
+  const [areas, setAreas] = useState([]); // minutario_areas (nombre + código) para el Centro de Costos de cada jefe
   const [cargando, setCargando] = useState(true);
   const [msg, setMsg] = useState("");
 
@@ -32,13 +33,14 @@ export default function CatalogosPage() {
       setRol(perfil?.rol || null);
       setEsAdmin(["jefe_presupuesto", "jefa_finanzas"].includes(perfil?.rol));
     }
-    const [rC, rP, rJ, rJP, rPa, rCap] = await Promise.all([
+    const [rC, rP, rJ, rJP, rPa, rCap, rAr] = await Promise.all([
       supabase.from("contratos").select("id, numero_interno, administrador_contrato, adquisicion_servicio, vigencia_inicio, vigencia_fin, monto_minimo, monto_maximo, importe_asignado_unidad, dictamen_numero, proveedor_id, partida_id, proveedores ( razon_social ), partidas ( cuenta_finat, cuenta_prei, nombre, capitulos ( nombre ) )").order("numero_interno"),
       supabase.from("proveedores").select("id, razon_social, no_proveedor, carpeta_onedrive").order("razon_social"),
-      supabase.from("jefes_servicio").select("id, nombre, jefatura, cargo, email, matricula, activo").order("nombre"),
+      supabase.from("jefes_servicio").select("id, nombre, jefatura, cargo, email, matricula, activo, codigo").order("nombre"),
       supabase.from("jefe_proveedor").select("proveedor_id, jefe_id"),
       supabase.from("partidas").select("id, cuenta_finat, cuenta_prei, centro_costo, nombre, capitulo_id, capitulos ( nombre )"),
       supabase.from("capitulos").select("id, nombre").order("nombre"),
+      supabase.from("minutario_areas").select("nombre, codigo").eq("activo", true).order("nombre"),
     ]);
     setContratos(rC.data || []);
     setProveedores(rP.data || []);
@@ -46,6 +48,7 @@ export default function CatalogosPage() {
     setJefeProv(rJP.data || []);
     setPartidas(rPa.data || []);
     setCapitulos(rCap.data || []);
+    setAreas(rAr.data || []);
     setCargando(false);
   }
   useEffect(() => { cargar(); /* eslint-disable-next-line */ }, []);
@@ -94,7 +97,7 @@ export default function CatalogosPage() {
 
       {tab === "contratos" && <TabContratos contratos={contratos} proveedores={proveedores} partidas={partidas} esAdmin={esAdmin} flash={flash} recargar={cargar} />}
       {tab === "admins" && <TabAdministradores contratos={contratos} esAdmin={esAdmin} flash={flash} recargar={cargar} />}
-      {tab === "jefes" && <TabJefes jefes={jefes} proveedores={proveedores} jefeProv={jefeProv} flash={flash} recargar={cargar} />}
+      {tab === "jefes" && <TabJefes jefes={jefes} proveedores={proveedores} jefeProv={jefeProv} areas={areas} esAdmin={esAdmin} flash={flash} recargar={cargar} />}
       {tab === "proveedores" && <TabProveedores proveedores={proveedores} esAdmin={esAdmin} flash={flash} recargar={cargar} />}
       {tab === "cuentas" && <TabCuentas partidas={partidas} capitulos={capitulos} esAdmin={esAdmin} flash={flash} recargar={cargar} />}
       {tab === "claves" && <TabClaves esAdmin={esAdmin} flash={flash} />}
@@ -673,8 +676,9 @@ function TabAdministradores({ contratos, esAdmin, flash, recargar }) {
 }
 
 /* ---------------- JEFES DE SERVICIO + proveedores ---------------- */
-function TabJefes({ jefes, proveedores, jefeProv, flash, recargar }) {
+function TabJefes({ jefes, proveedores, jefeProv, areas = [], esAdmin, flash, recargar }) {
   const [nuevo, setNuevo] = useState({ nombre: "", jefatura: "", cargo: "", email: "", matricula: "" });
+  const areaDe = (codigo) => (areas.find((a) => a.codigo === codigo)?.nombre) || "";
   const provDe = (jefeId) => jefeProv.filter((r) => r.jefe_id === jefeId).map((r) => proveedores.find((p) => p.id === r.proveedor_id)).filter(Boolean);
 
   const guardarJefe = async (j, patch) => {
@@ -711,10 +715,15 @@ function TabJefes({ jefes, proveedores, jefeProv, flash, recargar }) {
             <input style={inp} defaultValue={j.cargo || ""} placeholder="Cargo (QFB, Dra., etc.)" onBlur={(e) => e.target.value !== (j.cargo || "") && guardarJefe(j, { cargo: e.target.value })} />
             <input style={inp} defaultValue={j.email || ""} placeholder="Correo" onBlur={(e) => e.target.value !== (j.email || "") && guardarJefe(j, { email: e.target.value })} />
             <input style={inp} defaultValue={j.matricula || ""} placeholder="Matrícula" onBlur={(e) => e.target.value !== (j.matricula || "") && guardarJefe(j, { matricula: e.target.value })} />
+            <select style={inp} value={j.codigo || ""} disabled={!esAdmin} onChange={(e) => esAdmin && guardarJefe(j, { codigo: e.target.value || null })} title="Centro de Costos del servicio — se usa para el folio de los oficios que emite este servicio">
+              <option value="">— Centro de Costos (área) —</option>
+              {areas.map((a) => <option key={a.codigo} value={a.codigo}>{a.nombre} ({a.codigo})</option>)}
+            </select>
             <label style={{ fontSize: 13, display: "flex", alignItems: "center", gap: 6 }}>
               <input type="checkbox" checked={!!j.activo} onChange={(e) => guardarJefe(j, { activo: e.target.checked })} /> Activo
             </label>
           </div>
+          {j.codigo && <div style={{ fontSize: 11.5, color: "var(--texto-suave)", marginTop: 4 }}>Oficios de este servicio: <strong>010102/{j.codigo}/JF####/{new Date().getFullYear()}</strong> · {areaDe(j.codigo)}</div>}
           <div style={{ marginTop: 8, fontSize: 12, color: "var(--texto-suave)" }}>Proveedores asignados:</div>
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center", marginTop: 4 }}>
             {provDe(j.id).map((p) => (
