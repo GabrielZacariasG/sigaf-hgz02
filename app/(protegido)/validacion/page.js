@@ -41,7 +41,7 @@ export default function ValidacionServicioPage() {
       const { data: { session } } = await supabase.auth.getSession();
       const email = (session?.user?.email || "").toLowerCase();
       const [rJ, rF] = await Promise.all([
-        supabase.from("jefes_servicio").select("id, nombre, jefatura, cargo, email, matricula").eq("activo", true).order("nombre"),
+        supabase.from("jefes_servicio").select("id, nombre, jefatura, cargo, email, matricula, codigo").eq("activo", true).order("nombre"),
         supabase.from("facturas")
           .select("id, folio_ingreso, folio_proveedor, importe_factura, periodo_inicio, periodo_fin, proveedor_id, contrato_id, estatus_firmas, ce_destino, contratos ( numero_interno, adquisicion_servicio, administrador_contrato ), proveedores ( razon_social ), capitulos ( nombre )")
           .eq("estatus_firmas", "envio_firmas_servicio"),
@@ -233,9 +233,27 @@ export default function ValidacionServicioPage() {
     }
     setOficio({ jefe, dictamen, motivo, filas: seleccionadas, folio: FOLIO_PENDIENTE, serie: dictamen === "cumplimiento" ? "OF-CUM" : "OF-INC" });
   };
-  // Folio definitivo: se pide a la base de datos y se estampa en la hoja antes de imprimir.
+  // Folio definitivo: lo asigna el MINUTARIO con el código (Centro de Costos) del
+  // servicio que emite → 010102/{codigo}/JF####/año. Si el jefe no tiene código,
+  // usa la numeración anterior (OF-CUM/OF-INC/ACU-DEV) para no romper.
   const asignarFolio = async () => {
-    const folio = await siguienteFolioSerie(oficio.serie);
+    let folio;
+    const codigo = jefe?.codigo;
+    if (codigo) {
+      const asunto = { "OF-CUM": "Dictamen de cumplimiento del servicio", "OF-INC": "Dictamen de incumplimiento del servicio", "ACU-DEV": "Solicitud de devolución al proveedor" }[oficio.serie] || "Oficio de validación del servicio";
+      const origen = { "OF-CUM": "cumplimiento", "OF-INC": "incumplimiento", "ACU-DEV": "devolucion_servicio" }[oficio.serie] || "validacion";
+      const nFac = (oficio.filas || []).length;
+      const { data, error } = await supabase.rpc("fn_minutario_tomar", {
+        p_oficina: jefe?.jefatura || "Servicio", p_destinatario: "Oficina de Presupuesto HGZ No. 2",
+        p_area: "Presupuesto", p_asunto: `${asunto}${nFac ? ` · ${nFac} factura(s)` : ""}`,
+        p_origen: origen, p_referencia: nFac ? `${nFac} factura(s)` : null, p_elaboro: jefe?.nombre || null,
+        p_codigo: codigo, p_prefijo: "JF",
+      });
+      if (error) throw new Error(/fn_minutario_tomar|function|does not exist/i.test(error.message) ? "Falta el minutario: corre las migraciones 113 a 116." : error.message);
+      folio = (Array.isArray(data) ? data[0] : data)?.folio;
+    } else {
+      folio = await siguienteFolioSerie(oficio.serie);
+    }
     flushSync(() => setOficio((o) => o && { ...o, folio }));
     return folio;
   };
