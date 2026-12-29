@@ -55,6 +55,7 @@ function menuPara(perfil, jefatura) {
       { label: "Cargar reportes", href: "/comprobantes", desc: "OOAD / FINAT + disponibilidad" },
       { label: "Exportar reportes", href: "/reportes", desc: "Consultas en Excel o PDF" },
     ] },
+    { label: "Minutario", href: "/minutario", icon: "📑" },
   ];
 }
 

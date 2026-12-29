@@ -1,0 +1,146 @@
+"use client";
+// Minutario (correspondencia): fuente única de folios de oficios de la unidad.
+// Se "toma" un folio (010102/610200/JF{N}/{año}) capturando destinatario, área,
+// asunto y oficina; también se consulta el listado de los folios generados.
+import { useEffect, useMemo, useState } from "react";
+import { supabase } from "../../../lib/supabaseClient";
+
+const OFICINAS = ["Oficina de Presupuesto", "Oficina de Contabilidad", "Departamento de Finanzas"];
+const ANIO_ACTUAL = new Date().getFullYear();
+
+const card = { background: "var(--blanco)", border: "1px solid var(--borde)", borderRadius: 12, padding: "16px 18px" };
+const et = { fontSize: 12, color: "var(--texto-suave)", display: "block", marginBottom: 4 };
+const inp = { width: "100%", padding: "9px 11px", border: "1px solid var(--borde)", borderRadius: 8, fontSize: 14, fontFamily: "inherit" };
+const th = { textAlign: "left", fontSize: 12, color: "var(--texto-suave)", padding: "7px 10px", borderBottom: "1px solid var(--borde)", whiteSpace: "nowrap" };
+const td = { padding: "7px 10px", borderBottom: "1px solid var(--borde)", fontSize: 13.5, verticalAlign: "top" };
+
+export default function MinutarioPage() {
+  const [nombre, setNombre] = useState("");
+  const [lista, setLista] = useState([]);
+  const [cargando, setCargando] = useState(true);
+  const [msg, setMsg] = useState(null);
+  const [form, setForm] = useState({ destinatario: "", area: "", asunto: "", oficina: OFICINAS[0] });
+  const [generando, setGenerando] = useState(false);
+  const [ultimo, setUltimo] = useState(null); // último folio tomado (para resaltarlo)
+  const [anio, setAnio] = useState(ANIO_ACTUAL);
+  const [busca, setBusca] = useState("");
+  const [soloMios, setSoloMios] = useState(false);
+  const [miId, setMiId] = useState(null);
+
+  const cargar = async () => {
+    const { data, error } = await supabase.from("minutario").select("*").eq("anio", anio).order("folio_num", { ascending: false });
+    if (error) setMsg({ error: true, t: /minutario|does not exist|relation/i.test(error.message) ? "Falta preparar la base: corre la migración 113." : error.message });
+    else setLista(data || []);
+    setCargando(false);
+  };
+  useEffect(() => { cargar(); /* eslint-disable-next-line */ }, [anio]);
+  useEffect(() => {
+    (async () => {
+      const { data: { session } } = await supabase.auth.getSession();
+      setMiId(session?.user?.id || null);
+      const email = (session?.user?.email || "").toLowerCase();
+      const matricula = email.includes("@") ? email.split("@")[0] : email;
+      let nom = "";
+      if (email) {
+        const { data: adm } = await supabase.from("administradores").select("nombre").or(`email.eq.${email},matricula.eq.${matricula}`).eq("activo", true).limit(1);
+        if (adm?.length) nom = adm[0].nombre;
+        if (!nom) { const { data: u } = await supabase.from("usuarios").select("nombre").eq("auth_id", session?.user?.id).maybeSingle(); nom = u?.nombre || ""; }
+      }
+      setNombre(nom);
+    })();
+  }, []);
+
+  const set = (k) => (e) => { setMsg(null); setForm((f) => ({ ...f, [k]: e.target.value })); };
+  const tomarFolio = async () => {
+    if (!form.destinatario.trim()) { setMsg({ error: true, t: "Captura el destinatario." }); return; }
+    if (!form.asunto.trim()) { setMsg({ error: true, t: "Captura el asunto." }); return; }
+    setGenerando(true); setMsg(null);
+    const { data, error } = await supabase.rpc("fn_minutario_tomar", {
+      p_oficina: form.oficina, p_destinatario: form.destinatario.trim(), p_area: form.area.trim() || null,
+      p_asunto: form.asunto.trim(), p_origen: "manual", p_referencia: null, p_elaboro: nombre || null,
+    });
+    setGenerando(false);
+    if (error) { setMsg({ error: true, t: /fn_minutario_tomar|does not exist|function/i.test(error.message) ? "Falta preparar la base: corre la migración 113." : error.message }); return; }
+    const row = Array.isArray(data) ? data[0] : data;
+    setUltimo(row);
+    setForm({ destinatario: "", area: "", asunto: "", oficina: form.oficina });
+    if (Number(row?.anio) !== Number(anio)) setAnio(Number(row.anio)); else await cargar();
+  };
+
+  const filtradas = useMemo(() => {
+    const k = busca.trim().toLowerCase();
+    return lista.filter((r) => {
+      if (soloMios && miId && r.creado_por !== miId) return false;
+      if (!k) return true;
+      return `${r.folio} ${r.destinatario || ""} ${r.area || ""} ${r.asunto || ""} ${r.oficina || ""}`.toLowerCase().includes(k);
+    });
+  }, [lista, busca, soloMios, miId]);
+
+  const anios = useMemo(() => {
+    const s = new Set([ANIO_ACTUAL, anio]);
+    lista.forEach((r) => s.add(r.anio));
+    return [...s].sort((a, b) => b - a);
+  }, [lista, anio]);
+
+  const origenTxt = (o) => ({ manual: "Manual", devolucion_pliego: "Devolución de pliego", reembolso: "Reembolso", envio_pago: "Envío a pago" }[o] || o || "—");
+
+  return (
+    <div style={{ maxWidth: 1100, margin: "0 auto" }}>
+      <h1 style={{ fontSize: 24, margin: "4px 0 2px" }}>Minutario</h1>
+      <p style={{ fontSize: 13.5, color: "var(--texto-suave)", marginTop: 0 }}>Correspondencia de la unidad. Toma un folio para tus oficios; el consecutivo es único por año: <strong>010102/610200/JF{"{N}"}/{ANIO_ACTUAL}</strong>.</p>
+
+      {msg && <div style={{ background: msg.error ? "var(--rojo-claro)" : "var(--verde-claro)", color: msg.error ? "var(--rojo)" : "var(--verde-oscuro)", borderRadius: 8, padding: "8px 12px", fontSize: 13, marginBottom: 12 }}>{msg.t}</div>}
+
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(0,360px) 1fr", gap: 18, alignItems: "start" }}>
+        {/* Tomar folio */}
+        <div style={{ ...card, display: "grid", gap: 12 }}>
+          <div style={{ fontSize: 15, fontWeight: 700 }}>📝 Tomar folio</div>
+          <label><span style={et}>Destinatario</span><input style={inp} value={form.destinatario} onChange={set("destinatario")} placeholder="A quién va dirigido" /></label>
+          <label><span style={et}>Área del destinatario</span><input style={inp} value={form.area} onChange={set("area")} placeholder="Jefatura / departamento / área" /></label>
+          <label><span style={et}>Asunto</span><textarea style={{ ...inp, minHeight: 70, resize: "vertical" }} value={form.asunto} onChange={set("asunto")} placeholder="Asunto del oficio" /></label>
+          <label><span style={et}>Oficina (quién emite)</span>
+            <select style={inp} value={form.oficina} onChange={set("oficina")}>{OFICINAS.map((o) => <option key={o} value={o}>{o}</option>)}</select>
+          </label>
+          <button className="boton" style={{ marginTop: 4, opacity: generando ? 0.6 : 1 }} disabled={generando} onClick={tomarFolio}>{generando ? "Asignando…" : "Tomar folio"}</button>
+          {ultimo && (
+            <div style={{ background: "var(--verde-claro)", border: "1px solid var(--verde-oscuro)", borderRadius: 10, padding: "12px 14px", marginTop: 4 }}>
+              <div style={{ fontSize: 11.5, color: "var(--verde-oscuro)", textTransform: "uppercase", letterSpacing: 0.4 }}>Folio asignado</div>
+              <div style={{ fontSize: 20, fontWeight: 800, color: "var(--verde-oscuro)", fontFamily: "monospace", marginTop: 2 }}>{ultimo.folio}</div>
+              <div style={{ fontSize: 12, color: "var(--texto-suave)", marginTop: 4 }}>Para: {ultimo.destinatario}{ultimo.asunto ? ` · ${ultimo.asunto}` : ""}</div>
+            </div>
+          )}
+        </div>
+
+        {/* Listado / buscar */}
+        <div style={{ ...card, padding: 0, overflow: "hidden" }}>
+          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", padding: "12px 14px", borderBottom: "1px solid var(--borde)" }}>
+            <div style={{ fontSize: 15, fontWeight: 700, marginRight: "auto" }}>📬 Minutario {anio}</div>
+            <select style={{ ...inp, width: "auto" }} value={anio} onChange={(e) => setAnio(Number(e.target.value))}>{anios.map((a) => <option key={a} value={a}>{a}</option>)}</select>
+            <input style={{ ...inp, width: 240 }} placeholder="Buscar folio, destinatario, asunto…" value={busca} onChange={(e) => setBusca(e.target.value)} />
+            <label style={{ fontSize: 13, display: "inline-flex", alignItems: "center", gap: 5 }}><input type="checkbox" checked={soloMios} onChange={(e) => setSoloMios(e.target.checked)} /> Solo los míos</label>
+          </div>
+          <div style={{ overflowX: "auto", maxHeight: 560 }}>
+            <table style={{ width: "100%", borderCollapse: "collapse" }}>
+              <thead><tr>{["Folio", "Fecha", "Oficina", "Destinatario", "Área", "Asunto", "Tipo"].map((t) => <th key={t} style={th}>{t}</th>)}</tr></thead>
+              <tbody>
+                {cargando ? <tr><td style={td} colSpan={7}>Cargando…</td></tr>
+                  : filtradas.length === 0 ? <tr><td style={td} colSpan={7}>No hay folios{busca ? " que coincidan" : ""}.</td></tr>
+                  : filtradas.map((r) => (
+                    <tr key={r.id}>
+                      <td style={{ ...td, fontFamily: "monospace", fontWeight: 700, whiteSpace: "nowrap" }}>{r.folio}</td>
+                      <td style={{ ...td, whiteSpace: "nowrap" }}>{r.fecha ? new Date(r.fecha + "T00:00:00").toLocaleDateString("es-MX") : "—"}</td>
+                      <td style={td}>{r.oficina || "—"}</td>
+                      <td style={td}>{r.destinatario || "—"}</td>
+                      <td style={td}>{r.area || "—"}</td>
+                      <td style={{ ...td, maxWidth: 280 }}>{r.asunto || "—"}{r.referencia ? <div style={{ fontSize: 11.5, color: "var(--texto-suave)" }}>Ref: {r.referencia}</div> : null}</td>
+                      <td style={{ ...td, whiteSpace: "nowrap" }}>{origenTxt(r.origen)}</td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
