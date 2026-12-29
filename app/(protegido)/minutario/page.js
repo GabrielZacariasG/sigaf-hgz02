@@ -97,6 +97,7 @@ export default function MinutarioPage() {
   const tomarFolio = async () => {
     const dest = form.destinatario.trim(), area = form.area.trim();
     if (!dest) { setMsg({ error: true, t: "Captura el destinatario." }); return; }
+    if (!area) { setMsg({ error: true, t: "Captura el área / departamento del destinatario." }); return; }
     if (!form.asunto.trim()) { setMsg({ error: true, t: "Captura el asunto." }); return; }
     setGenerando(true); setMsg(null);
     const { data, error } = await supabase.rpc("fn_minutario_tomar", {
@@ -133,6 +134,7 @@ export default function MinutarioPage() {
   }, [lista, anio]);
 
   const origenTxt = (o) => ({ manual: "Manual", devolucion_pliego: "Devolución de pliego", reembolso: "Reembolso", envio_pago: "Envío a pago" }[o] || o || "—");
+  const completo = form.destinatario.trim() && form.area.trim() && form.asunto.trim() && form.oficina;
 
   return (
     <div style={{ maxWidth: 1100, margin: "0 auto" }}>
@@ -145,17 +147,18 @@ export default function MinutarioPage() {
         {/* Tomar folio */}
         <div style={{ ...card, display: "grid", gap: 12 }}>
           <div style={{ fontSize: 15, fontWeight: 700 }}>📝 Tomar folio</div>
-          <div><span style={et}>Destinatario</span>
+          <div><span style={et}>Destinatario <span style={{ color: "var(--rojo)" }}>*</span></span>
             <Combo value={form.destinatario} onChange={(v) => setF("destinatario", v)} onPick={pickDest} opciones={destinatarios.map((d) => d.nombre)} placeholder="A quién va dirigido" />
           </div>
-          <div><span style={et}>Área / departamento del destinatario</span>
+          <div><span style={et}>Área / departamento del destinatario <span style={{ color: "var(--rojo)" }}>*</span></span>
             <Combo value={form.area} onChange={(v) => setF("area", v)} onPick={(v) => setF("area", v)} opciones={areas} placeholder="Jefatura / departamento / área" />
           </div>
-          <label><span style={et}>Asunto</span><textarea style={{ ...inp, minHeight: 70, resize: "vertical" }} value={form.asunto} onChange={(e) => setF("asunto", e.target.value)} placeholder="Asunto del oficio" /></label>
-          <label><span style={et}>Oficina (quién emite)</span>
+          <label><span style={et}>Asunto <span style={{ color: "var(--rojo)" }}>*</span></span><textarea style={{ ...inp, minHeight: 70, resize: "vertical" }} value={form.asunto} onChange={(e) => setF("asunto", e.target.value)} placeholder="Asunto del oficio" /></label>
+          <label><span style={et}>Oficina (quién emite) <span style={{ color: "var(--rojo)" }}>*</span></span>
             <select style={inp} value={form.oficina} onChange={(e) => setF("oficina", e.target.value)}>{OFICINAS.map((o) => <option key={o} value={o}>{o}</option>)}</select>
           </label>
-          <button className="boton" style={{ marginTop: 4, opacity: generando ? 0.6 : 1 }} disabled={generando} onClick={tomarFolio}>{generando ? "Asignando…" : "Tomar folio"}</button>
+          <div style={{ fontSize: 11.5, color: "var(--texto-suave)", marginTop: -4 }}>Todos los campos son obligatorios para tomar folio.</div>
+          <button className="boton" style={{ marginTop: 4, opacity: (generando || !completo) ? 0.6 : 1 }} disabled={generando || !completo} onClick={tomarFolio}>{generando ? "Asignando…" : "Tomar folio"}</button>
           {ultimo && (
             <div style={{ background: "var(--verde-claro)", border: "1px solid var(--verde-oscuro)", borderRadius: 10, padding: "12px 14px", marginTop: 4 }}>
               <div style={{ fontSize: 11.5, color: "var(--verde-oscuro)", textTransform: "uppercase", letterSpacing: 0.4 }}>Folio asignado</div>
