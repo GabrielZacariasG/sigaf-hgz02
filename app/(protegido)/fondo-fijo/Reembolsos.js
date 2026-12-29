@@ -40,16 +40,24 @@ export default function Reembolsos({ gastos, reembolsos, recargar, preseleccion,
   const visibles = pendientes.filter((g) => TIPOS_GASTO[g.tipo].prefijo === filtro);
   const elegidos = pendientes.filter((g) => sel[g.id]);
   const r = useMemo(() => armarReembolso(elegidos.map(gastoParaReembolso), { numero: Number(numero) || "", anio, fecha: hoy, acumuladoAnterior: Number(acumulado) || 0, usados }), [elegidos, numero, anio, hoy, acumulado, usados]);
-  const folio = folioOficio(numero, anio);
   const confirmar = async () => {
     setOcupado(true); setMsg(null);
+    // El folio del oficio lo asigna el MINUTARIO (010102/610200/JF####/año).
+    const { data: fol, error: eFol } = await supabase.rpc("fn_minutario_tomar", {
+      p_oficina: "Departamento de Finanzas", p_destinatario: "Mtra. Farlyn Isabel Hernández Arias",
+      p_area: "OOAD · Presupuesto, Contabilidad y Erogaciones",
+      p_asunto: `Envío de relación de gastos para reembolso de fondo fijo (${r.solicitud})`,
+      p_origen: "reembolso", p_referencia: r.solicitud, p_elaboro: null,
+    });
+    if (eFol) { setOcupado(false); setMsg({ error: true, t: /fn_minutario_tomar|function|does not exist/i.test(eFol.message) ? "Falta el minutario: corre las migraciones 113 y 114." : eFol.message }); return; }
+    const folio = (Array.isArray(fol) ? fol[0] : fol)?.folio;
     const { error } = await supabase.rpc("ff_crear_reembolso", { p: { solicitud: r.solicitud, numero: Number(numero), anio: Number(anio), prefijo: r.prefijo, folio_oficio: folio, fecha: hoy, periodo_de: r.periodoDe, periodo_al: r.periodoAl, total: r.total, acumulado_anterior: Number(acumulado) || 0 }, p_gastos: elegidos.map((g) => g.id) });
     setOcupado(false);
     if (error) { setMsg({ error: true, t: /ff_reembolsos_solicitud|ux_ff_reembolso|duplicate/i.test(error.message) ? `La solicitud ${r.solicitud} ya existe.` : error.message }); return; }
-    setSel({}); setVer(false); setMsg({ t: `${r.solicitud} registrado; queda esperando su CR en "Enviados a OOAD".` });
+    setSel({}); setVer(false); setMsg({ t: `${r.solicitud} registrado (folio ${folio || "—"}); queda esperando su CR en "Enviados a OOAD".` });
     await recargar();
   };
-  if (ver) return <Formatos reembolso={r} folio={folio} acciones={<>
+  if (ver) return <Formatos reembolso={r} folio="(folio al confirmar)" acciones={<>
     <button className="boton secundario" onClick={() => setVer(false)}>← Volver</button>
     <button className="boton secundario" onClick={() => window.print()}>Imprimir / Guardar PDF</button>
     <button className="boton" disabled={ocupado} onClick={confirmar}>Registrar envío a OOAD</button>
