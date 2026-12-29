@@ -295,8 +295,7 @@ export default function FacturasListaPage() {
       }
     }
     const anio = new Date().getFullYear();
-    let consec = await proximoConsec("envio_servicio", anio);
-    const grupos = [...g.values()].map((x) => { const c = consec++; return { ...x, tipoDb: "envio_servicio", anio, consecutivo: c, folio: fmtFolio("envio_servicio", c, anio) }; });
+    const grupos = [...g.values()].map((x) => ({ ...x, tipoDb: "envio_servicio", anio, folio: FOLIO_PREVIEW }));
     setMemo({ grupos });
   };
 
@@ -311,8 +310,7 @@ export default function FacturasListaPage() {
       ? { jefe: "Lic. Juan Ramón", jefatura: "Abasto", destLinea: "Jefatura de Abastecimiento · HGZ No. 02" }
       : { jefe: "Subdirector Administrativo", jefatura: null, destLinea: "Subdirección Administrativa · HGZ No. 02" };
     const anio = new Date().getFullYear();
-    const consec = await proximoConsec("envio_servicio", anio);
-    const grupo = { ...dest, filas: [...items], esCE: true, tipoDb: "envio_servicio", anio, consecutivo: consec, folio: fmtFolio("envio_servicio", consec, anio) };
+    const grupo = { ...dest, filas: [...items], esCE: true, tipoDb: "envio_servicio", anio, folio: FOLIO_PREVIEW };
     setMemo({ grupos: [grupo], ceDestino: destino, esCE: true });
   };
 
@@ -402,27 +400,25 @@ export default function FacturasListaPage() {
   };
 
   // ---- Oficios (envío a pago OOAD / devolución / envío a servicio), firma de la jefa ----
-  // Folio automático: SIGAF-EP-0001/2026, SIGAF-DP-0001/2026, SIGAF-ES-0001/2026
-  const OFICIO_COD = { envio_pago: "EP", devolucion: "DP", envio_servicio: "ES" };
-  const fmtFolio = (tipoDb, consec, anio) =>
-    `SIGAF-${OFICIO_COD[tipoDb]}-${String(consec).padStart(4, "0")}/${anio}`;
-  const proximoConsec = async (tipoDb, anio) => {
-    const { data } = await supabase.from("oficios").select("consecutivo").eq("tipo", tipoDb).eq("anio", anio).order("consecutivo", { ascending: false }).limit(1);
-    return (data?.[0]?.consecutivo || 0) + 1;
-  };
-  // Inserta un oficio asignando el consecutivo/folio DE FORMA ATÓMICA al guardar:
-  // si dos personas generan a la vez y chocan con el candado de unicidad, reintenta
-  // con el siguiente número. Devuelve el folio definitivo (el que debe imprimirse).
+  // El FOLIO lo asigna el MINUTARIO (010102/610200/JF####/año), consecutivo único de la unidad.
+  const FOLIO_PREVIEW = "(folio al confirmar)"; // en la vista previa; el definitivo se estampa al confirmar
+  const OFI_ASUNTO = { envio_servicio: "Envío a validación del servicio", envio_pago: "Envío a trámite de pago (OOAD)", devolucion: "Devolución de factura(s) al proveedor" };
+  const OFI_AREA = { envio_servicio: "Jefatura de servicio", envio_pago: "OOAD · Presupuesto, Contabilidad y Erogaciones", devolucion: "Proveedor" };
+  // Toma el folio del minutario (único y atómico) y registra el oficio en la tabla oficios.
   const insertarOficioUnico = async (base) => {
-    for (let intento = 0; intento < 12; intento++) {
-      const consec = await proximoConsec(base.tipo, base.anio);
-      const folio = fmtFolio(base.tipo, consec, base.anio);
-      const { error } = await supabase.from("oficios").insert({ ...base, consecutivo: consec, folio });
-      if (!error) return { folio, consecutivo: consec };
-      if (error.code === "23505" || /duplicate key|unique/i.test(error.message || "")) continue; // choque de folio → reintenta
-      throw error;
-    }
-    throw new Error("No se pudo asignar un folio único (demasiados intentos simultáneos).");
+    const nFac = (base.factura_ids || []).length;
+    const { data, error: eMin } = await supabase.rpc("fn_minutario_tomar", {
+      p_oficina: "Departamento de Finanzas", p_destinatario: base.destinatario || "—",
+      p_area: OFI_AREA[base.tipo] || null,
+      p_asunto: `${OFI_ASUNTO[base.tipo] || "Oficio"}${nFac ? ` · ${nFac} factura(s)` : ""}`,
+      p_origen: base.tipo, p_referencia: nFac ? `${nFac} factura(s)` : null, p_elaboro: null,
+    });
+    if (eMin) throw new Error(/fn_minutario_tomar|function|does not exist/i.test(eMin.message) ? "Falta el minutario: corre las migraciones 113 y 114." : eMin.message);
+    const row = Array.isArray(data) ? data[0] : data;
+    const folio = row?.folio;
+    const { error } = await supabase.from("oficios").insert({ ...base, consecutivo: row?.folio_num ?? null, folio });
+    if (error) throw error;
+    return { folio, consecutivo: row?.folio_num ?? null };
   };
   // Al FORZAR una factura a pago (el jefe confirma que ya tiene las firmas físicas),
   // se marcan las firmas (y el pedido-recepción cuando aplica) como completas en el
@@ -467,20 +463,17 @@ export default function FacturasListaPage() {
     }
     const forzadasIds = new Set(forzadas.map((f) => f.id));
     const anio = new Date().getFullYear();
-    const consec = await proximoConsec("envio_pago", anio);
-    setOficio({ tipo: "pago", docs: [{ filas: [...todosItems], forzadasIds, tipoDb: "envio_pago", anio, consecutivo: consec, folio: fmtFolio("envio_pago", consec, anio) }] });
+    setOficio({ tipo: "pago", docs: [{ filas: [...todosItems], forzadasIds, tipoDb: "envio_pago", anio, folio: FOLIO_PREVIEW }] });
   };
   const devolverProveedor = async () => {
     if (!seleccionadas.length) return;
     const g = new Map();
     for (const f of seleccionadas) { const grp = g.get(f.prov) || { prov: f.prov, filas: [] }; grp.filas.push(f); g.set(f.prov, grp); }
     const anio = new Date().getFullYear();
-    let consec = await proximoConsec("devolucion", anio);
     const docs = [...g.values()].map((x) => {
-      const c = consec++;
       // Prellenar el motivo con el(los) que puso el jefe de servicio (si la devolución la solicitó el servicio).
       const motivos = [...new Set(x.filas.map((f) => f.devSolicMotivo).filter(Boolean))];
-      return { ...x, tipoDb: "devolucion", anio, consecutivo: c, folio: fmtFolio("devolucion", c, anio), motivo: motivos.join(" · ") };
+      return { ...x, tipoDb: "devolucion", anio, folio: FOLIO_PREVIEW, motivo: motivos.join(" · ") };
     });
     setOficio({ tipo: "devolucion", docs });
   };
