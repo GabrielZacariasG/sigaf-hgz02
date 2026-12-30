@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { supabase } from "../../../../lib/supabaseClient";
+import { subirArchivo, abrirArchivo } from "../../../../lib/archivoR2";
 import {
   FLUJO_GENERAL, LABEL_GENERAL,
   FLUJO_FIRMAS, LABEL_FIRMAS,
@@ -154,7 +155,9 @@ export default function FacturaEstatusPage() {
   const [mensaje, setMensaje] = useState("");
   const [rol, setRol] = useState(null);              // rol del usuario (para permiso de eliminar)
   const [eliminando, setEliminando] = useState(false);
-  const [carpetaProv, setCarpetaProv] = useState(""); // carpeta de OneDrive del proveedor (factura escaneada)
+  const [carpetaProv, setCarpetaProv] = useState(""); // carpeta de OneDrive del proveedor (legado)
+  const [adjunto, setAdjunto] = useState(null);       // escaneo de la factura en R2 (factura_adjuntos)
+  const [subiendoFac, setSubiendoFac] = useState(false);
 
   // Resolución de devolución
   const [accionDev, setAccionDev] = useState(null); // null | 'refactura'
@@ -238,6 +241,9 @@ export default function FacturaEstatusPage() {
     if (rFac.data.proveedor_id)
       supabase.from("proveedores").select("carpeta_onedrive").eq("id", rFac.data.proveedor_id).maybeSingle()
         .then(({ data }) => setCarpetaProv(String(data?.carpeta_onedrive || "").trim())).catch(() => setCarpetaProv(""));
+    // Escaneo de la factura (PDF/imagen) guardado en R2 vía factura_adjuntos
+    supabase.from("factura_adjuntos").select("path, nombre, subido_at").eq("factura_id", rFac.data.id).maybeSingle()
+      .then(({ data }) => setAdjunto(data || null)).catch(() => setAdjunto(null));
     // Semáforo de dictamen (solo facturas sin pagar con contrato); no detiene la pantalla
     if (rFac.data.contrato_id && rFac.data.estatus_general !== "gasto_reflejado" && !rFac.data.anulada)
       cargarContrato(rFac.data.contrato_id).then((d) => setSemDic(semaforoDe(d))).catch(() => setSemDic(null));
@@ -438,6 +444,22 @@ export default function FacturaEstatusPage() {
   const abrirCarpeta = () => {
     if (/^https?:\/\//i.test(carpetaProv)) window.open(carpetaProv, "_blank", "noopener,noreferrer");
   };
+  // ---- Factura escaneada en R2 (directo en SIGAF): subir / ver ----
+  const subirFactura = async (file) => {
+    if (!file) return;
+    const okTipo = file.type === "application/pdf" || /^image\//.test(file.type) || /\.(pdf|jpe?g|png|webp)$/i.test(file.name);
+    if (!okTipo) { setMensaje("El escaneo debe ser un PDF o una imagen."); return; }
+    setSubiendoFac(true); setMensaje("");
+    try {
+      const up = await subirArchivo(file, "facturas", factura.folio_ingreso || factura.id);
+      const { error } = await supabase.from("factura_adjuntos").upsert({ factura_id: factura.id, path: up.key, nombre: up.nombre }, { onConflict: "factura_id" });
+      if (error) throw new Error(error.message);
+      setAdjunto({ path: up.key, nombre: up.nombre, subido_at: new Date().toISOString() });
+      setMensaje("Factura escaneada subida.");
+    } catch (e) { setMensaje(e.message || "No se pudo subir la factura."); }
+    setSubiendoFac(false);
+  };
+  const verFactura = async () => { try { await abrirArchivo(adjunto.path); } catch (e) { setMensaje(e.message || "No se pudo abrir el escaneo."); } };
 
   if (cargando) return <p style={{ padding: 8 }}>Cargando…</p>;
   if (!factura) {
@@ -568,28 +590,32 @@ export default function FacturaEstatusPage() {
             <div>
               <h2 style={{ fontSize: 15, margin: 0 }}>📄 Factura escaneada</h2>
               <div style={{ fontSize: 12, color: "var(--texto-suave)", marginTop: 2 }}>
-                Carpeta de <strong>{factura.proveedores?.razon_social || "el proveedor"}</strong> en OneDrive.
+                Sube el PDF o imagen de la factura; queda guardada en SIGAF y ligada a este folio.
               </div>
             </div>
-            {carpetaProv && (
-              <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                <button className="boton" style={{ fontSize: 13 }} onClick={abrirCarpeta}>📤 Subir a OneDrive ↗</button>
-                <button className="boton secundario" style={{ fontSize: 13, borderColor: "var(--verde)", color: "var(--verde-oscuro)" }} onClick={abrirCarpeta}>📂 Abrir carpeta ↗</button>
-              </div>
-            )}
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+              {adjunto ? (
+                <>
+                  <button className="boton" style={{ fontSize: 13 }} onClick={verFactura}>📄 Ver factura ↗</button>
+                  <label className="boton secundario" style={{ fontSize: 13, cursor: subiendoFac ? "default" : "pointer" }}>
+                    {subiendoFac ? "Subiendo…" : "Reemplazar"}
+                    <input type="file" accept="application/pdf,image/*" style={{ display: "none" }} disabled={subiendoFac} onChange={(e) => { subirFactura(e.target.files?.[0]); e.target.value = ""; }} />
+                  </label>
+                </>
+              ) : (
+                <label className="boton" style={{ fontSize: 13, cursor: subiendoFac ? "default" : "pointer" }}>
+                  {subiendoFac ? "Subiendo…" : "📤 Subir factura"}
+                  <input type="file" accept="application/pdf,image/*" style={{ display: "none" }} disabled={subiendoFac} onChange={(e) => { subirFactura(e.target.files?.[0]); e.target.value = ""; }} />
+                </label>
+              )}
+            </div>
           </div>
-          {carpetaProv ? (
-            <div style={{ fontSize: 12, color: "var(--texto-suave)", marginTop: 8 }}>
-              Ambos botones abren la carpeta del proveedor en OneDrive del IMSS. Sube o busca el PDF con el folio <strong>{factura.folio_ingreso}</strong> como nombre para ubicarlo fácil.
-            </div>
-          ) : (
-            <div style={{ fontSize: 12.5, color: "var(--ambar)", marginTop: 8 }}>
-              Este proveedor aún no tiene carpeta de OneDrive configurada.{" "}
-              {puedeConfigCarpeta
-                ? <Link href="/catalogos" style={{ color: "var(--verde)" }}>Configúrala en Catálogos → Proveedores →</Link>
-                : "Pídele a Presupuesto que la configure en Catálogos → Proveedores."}
-            </div>
-          )}
+          <div style={{ fontSize: 12, color: "var(--texto-suave)", marginTop: 8 }}>
+            {adjunto
+              ? <>✔ Factura escaneada{adjunto.subido_at ? ` · subida ${new Date(adjunto.subido_at).toLocaleDateString("es-MX")}` : ""}, guardada en SIGAF.</>
+              : <>Aún sin escaneo. Acepta PDF o imagen (tope 20 MB).</>}
+            {carpetaProv && <> · <button onClick={abrirCarpeta} style={{ background: "none", border: "none", color: "var(--verde-oscuro)", cursor: "pointer", padding: 0, fontSize: 12, textDecoration: "underline" }}>📂 Carpeta OneDrive (archivos anteriores) ↗</button></>}
+          </div>
         </div>
       )}
 

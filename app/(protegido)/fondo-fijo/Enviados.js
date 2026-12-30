@@ -9,6 +9,7 @@ import Formatos from "./Formatos";
 import { formatCR } from "../../../lib/formatoCR";
 import DetalleGasto from "./DetalleGasto";
 import { folioOficio } from "./Reembolsos";
+import { subirArchivo, abrirArchivo } from "../../../lib/archivoR2";
 
 // Carpeta de OneDrive donde se suben los PDFs escaneados de los reembolsos (UNA sola para todos).
 // SIGAF solo abre la carpeta; el PDF se nombra con el número de solicitud para ubicarlo. Ya no se
@@ -23,6 +24,7 @@ export default function Enviados({ gastos, reembolsos, recargar }) {
   const [cancelados, setCancelados] = useState(false);
   const [abierto, setAbierto] = useState(null);     // relación expandida (ver sus pliegos)
   const [verDetalle, setVerDetalle] = useState(null);
+  const [subiendoReem, setSubiendoReem] = useState(null); // id del reembolso cuyo recibo se sube
   const compsDe = (r) => gastos.filter((g) => g.reembolso_id === r.id && !g.anulado);
   // Comprobantes del fondo fijo: no_proveedor es exactamente "49051". Se usa eq (no ilike '%49051'),
   // para que aproveche el índice idx_comprob_ooad_prov; con el comodín inicial escaneaba toda la tabla
@@ -105,6 +107,22 @@ export default function Enviados({ gastos, reembolsos, recargar }) {
   // Ya NO se sube a SIGAF (no gasta almacenamiento). SIGAF solo abre la carpeta; el PDF se nombra
   // con el número de solicitud para ubicarlo.
   const abrirReembolsos = () => window.open(CARPETA_REEMBOLSOS, "_blank", "noopener,noreferrer");
+  // Recibo escaneado del reembolso, DIRECTO en SIGAF (R2) y ligado a la solicitud.
+  const subirReciboReem = async (r, file) => {
+    if (!file) return;
+    const okTipo = file.type === "application/pdf" || /^image\//.test(file.type) || /\.(pdf|jpe?g|png|webp)$/i.test(file.name);
+    if (!okTipo) { setMsg({ error: true, t: "El recibo debe ser un PDF o una imagen." }); return; }
+    setSubiendoReem(r.id); setMsg(null);
+    try {
+      const up = await subirArchivo(file, "reembolsos", r.solicitud);
+      const { error } = await supabase.from("ff_reembolsos").update({ escaneo_path: up.key, escaneo_nombre: up.nombre, escaneo_subido_at: new Date().toISOString() }).eq("id", r.id);
+      if (error) throw new Error(error.message);
+      setMsg({ t: `Recibo de ${r.solicitud} subido.` });
+      await recargar();
+    } catch (e) { setMsg({ error: true, t: e.message || "No se pudo subir el recibo." }); }
+    setSubiendoReem(null);
+  };
+  const verReciboReem = async (r) => { try { await abrirArchivo(r.escaneo_path); } catch (e) { setMsg({ error: true, t: e.message || "No se pudo abrir el recibo." }); } };
   const cancelar = async (r) => {
     if (!window.confirm(`¿Cancelar ${r.solicitud}? Sus comprobantes vuelven a quedar por reembolsar.`)) return;
     const { error } = await supabase.rpc("ff_cancelar_reembolso", { p_id: r.id });
@@ -121,8 +139,8 @@ export default function Enviados({ gastos, reembolsos, recargar }) {
       </div>
       <Mensaje msg={msg} />
       <div style={{ fontSize: 12.5, color: "var(--verde-oscuro)", marginBottom: 10, background: "var(--verde-claro)", border: "1px solid var(--verde-oscuro)", borderRadius: 8, padding: "8px 12px", display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-        <span>📂 Los PDF escaneados de los reembolsos se suben a la carpeta <strong>Reembolsos</strong> en OneDrive (ya no en SIGAF, para no gastar espacio). Nómbralos con el <strong>número de solicitud</strong>.</span>
-        <button className="boton secundario" style={{ ...miniBtn, borderColor: "var(--verde)", color: "var(--verde-oscuro)" }} onClick={abrirReembolsos}>Abrir carpeta ↗</button>
+        <span>📎 Sube el <strong>recibo escaneado</strong> de cada reembolso con el botón <strong>Recibo</strong> de su fila (PDF o imagen); queda guardado en SIGAF y ligado a la solicitud.</span>
+        <button className="boton secundario" style={{ ...miniBtn, borderColor: "var(--verde)", color: "var(--verde-oscuro)" }} onClick={abrirReembolsos}>Carpeta OneDrive (anteriores) ↗</button>
       </div>
       <table className="ff-enviados" style={{ width: "100%", borderCollapse: "collapse" }}>
         <thead>
@@ -187,7 +205,14 @@ export default function Enviados({ gastos, reembolsos, recargar }) {
                 </td>
                 <td style={{ ...tdm, whiteSpace: "nowrap" }}>
                   <div style={{ display: "flex", gap: 4, justifyContent: "flex-end", flexWrap: "wrap" }}>
-                    <button className="boton secundario" style={{ ...miniBtn, borderColor: "var(--verde)", color: "var(--verde-oscuro)" }} onClick={abrirReembolsos} title="Abrir la carpeta Reembolsos en OneDrive (sube/consulta el PDF con el número de solicitud)">📂 OneDrive ↗</button>
+                    {r.escaneo_path ? (
+                      <>
+                        <button className="boton secundario" style={{ ...miniBtn, borderColor: "var(--verde)", color: "var(--verde-oscuro)" }} onClick={() => verReciboReem(r)} title="Ver el recibo escaneado (guardado en SIGAF)">📄 Recibo</button>
+                        <label className="boton secundario" style={{ ...miniBtn, cursor: subiendoReem === r.id ? "default" : "pointer" }} title="Reemplazar el recibo">{subiendoReem === r.id ? "…" : "↻"}<input type="file" accept="application/pdf,image/*" style={{ display: "none" }} disabled={subiendoReem === r.id} onChange={(e) => { subirReciboReem(r, e.target.files?.[0]); e.target.value = ""; }} /></label>
+                      </>
+                    ) : (
+                      <label className="boton secundario" style={{ ...miniBtn, borderColor: "var(--verde)", color: "var(--verde-oscuro)", cursor: subiendoReem === r.id ? "default" : "pointer" }} title="Subir el recibo escaneado (PDF o imagen), queda ligado a la solicitud">{subiendoReem === r.id ? "Subiendo…" : "📤 Recibo"}<input type="file" accept="application/pdf,image/*" style={{ display: "none" }} disabled={subiendoReem === r.id} onChange={(e) => { subirReciboReem(r, e.target.files?.[0]); e.target.value = ""; }} /></label>
+                    )}
                     {r.numero != null && r.estatus !== "cancelado" && r.origen === "sigaf" && <button className="boton secundario" style={miniBtn} onClick={() => verFormatos(r)}>Formatos</button>}
                     {c?.nuevo && !r.cr && <button className="boton secundario" style={miniBtn} onClick={() => guardarCR(r, c.cbte)}>Guardar CR</button>}
                     {r.estatus !== "cancelado" && r.origen === "sigaf" && <button className="boton secundario" style={miniBtn} onClick={() => cancelar(r)}>Cancelar</button>}
