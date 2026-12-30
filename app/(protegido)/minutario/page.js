@@ -137,6 +137,28 @@ export default function MinutarioPage() {
   };
   const verAcuse = async (r) => { try { await abrirArchivo(r.acuse_key); } catch (e) { setMsg({ error: true, t: e.message || "No se pudo abrir el acuse." }); } };
 
+  // Exportar a Excel el minutario (lo que esté filtrado) con la columna Adjunto (Sí/No),
+  // para revisar de vez en cuando qué folios aún no tienen su acuse en SIGAF.
+  const exportarExcel = async () => {
+    const mod = await import("xlsx");
+    const XLSX = mod.default || mod;
+    const cols = ["Folio", "Fecha", "Oficina", "Destinatario", "Área", "Asunto", "Tipo", "Elaboró", "Adjunto", "Fecha del acuse"];
+    const cuerpo = filtradas.map((r) => [
+      r.folio,
+      r.fecha ? new Date(r.fecha + "T00:00:00").toLocaleDateString("es-MX") : "",
+      r.oficina || "", r.destinatario || "", r.area || "", r.asunto || "",
+      origenTxt(r.origen), r.elaboro_nombre || "",
+      r.acuse_key ? "Sí" : "No",
+      r.acuse_fecha ? new Date(r.acuse_fecha).toLocaleDateString("es-MX") : "",
+    ]);
+    const aoa = [[`Minutario ${anio}`], [], cols, ...cuerpo];
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    ws["!cols"] = [{ wch: 26 }, { wch: 12 }, { wch: 22 }, { wch: 26 }, { wch: 20 }, { wch: 42 }, { wch: 20 }, { wch: 24 }, { wch: 9 }, { wch: 14 }];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, `Minutario ${anio}`);
+    XLSX.writeFile(wb, `Minutario_${anio}.xlsx`);
+  };
+
   const filtradas = useMemo(() => {
     const k = busca.trim().toLowerCase();
     return lista.filter((r) => {
@@ -152,8 +174,9 @@ export default function MinutarioPage() {
     return [...s].sort((a, b) => b - a);
   }, [lista, anio]);
 
-  const origenTxt = (o) => ({ manual: "Manual", devolucion_pliego: "Devolución de pliego", reembolso: "Reembolso", envio_pago: "Envío a pago" }[o] || o || "—");
+  const origenTxt = (o) => ({ manual: "Manual", devolucion_pliego: "Devolución de pliego", reembolso: "Reembolso", envio_pago: "Envío a pago", envio_servicio: "Envío a servicio", devolucion: "Devolución al proveedor", cumplimiento: "Cumplimiento", incumplimiento: "Incumplimiento", devolucion_servicio: "Devolución (servicio)" }[o] || o || "—");
   const completo = form.destinatario.trim() && form.area.trim() && form.asunto.trim() && form.oficina;
+  const sinAcuse = useMemo(() => filtradas.filter((r) => !r.acuse_key).length, [filtradas]);
 
   return (
     <div style={{ maxWidth: "min(1500px, 100%)", margin: "0 auto" }}>
@@ -190,17 +213,21 @@ export default function MinutarioPage() {
         {/* Listado / buscar */}
         <div style={{ ...card, padding: 0, overflow: "hidden" }}>
           <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", padding: "12px 14px", borderBottom: "1px solid var(--borde)" }}>
-            <div style={{ fontSize: 15, fontWeight: 700, marginRight: "auto" }}>📬 Minutario {anio}</div>
+            <div style={{ fontSize: 15, fontWeight: 700 }}>📬 Minutario {anio}</div>
+            {!cargando && sinAcuse > 0 && <span title="Folios sin su acuse (PDF) en SIGAF" style={{ fontSize: 12, color: "#b45309", background: "#fef3c7", border: "1px solid #fcd34d", borderRadius: 6, padding: "3px 9px", fontWeight: 600 }}>⚠ {sinAcuse} sin acuse</span>}
+            {!cargando && filtradas.length > 0 && sinAcuse === 0 && <span style={{ fontSize: 12, color: "#15803d", background: "#dcfce7", border: "1px solid #86efac", borderRadius: 6, padding: "3px 9px", fontWeight: 600 }}>✔ todos con acuse</span>}
+            <span style={{ marginRight: "auto" }} />
             <select style={{ ...inp, width: "auto" }} value={anio} onChange={(e) => setAnio(Number(e.target.value))}>{anios.map((a) => <option key={a} value={a}>{a}</option>)}</select>
-            <input style={{ ...inp, width: 240 }} placeholder="Buscar folio, destinatario, asunto…" value={busca} onChange={(e) => setBusca(e.target.value)} />
+            <input style={{ ...inp, width: 220 }} placeholder="Buscar folio, destinatario, asunto…" value={busca} onChange={(e) => setBusca(e.target.value)} />
             <label style={{ fontSize: 13, display: "inline-flex", alignItems: "center", gap: 5 }}><input type="checkbox" checked={soloMios} onChange={(e) => setSoloMios(e.target.checked)} /> Solo los míos</label>
+            <button className="boton secundario" style={{ fontSize: 13, padding: "7px 12px", borderColor: "var(--verde)", color: "var(--verde-oscuro)" }} onClick={exportarExcel} disabled={filtradas.length === 0} title="Descargar el minutario en Excel (incluye columna Adjunto Sí/No)">⬇ Excel</button>
           </div>
           <div style={{ overflowX: "auto", maxHeight: 560 }}>
             <table style={{ width: "100%", borderCollapse: "collapse" }}>
-              <thead><tr>{["Folio", "Fecha", "Oficina", "Destinatario", "Área", "Asunto", "Tipo", "Acuse"].map((t) => <th key={t} style={th}>{t}</th>)}</tr></thead>
+              <thead><tr>{["Folio", "Fecha", "Oficina", "Destinatario", "Área", "Asunto", "Tipo", "Adjunto", "Acuse"].map((t) => <th key={t} style={th}>{t}</th>)}</tr></thead>
               <tbody>
-                {cargando ? <tr><td style={td} colSpan={8}>Cargando…</td></tr>
-                  : filtradas.length === 0 ? <tr><td style={td} colSpan={8}>No hay folios{busca ? " que coincidan" : ""}.</td></tr>
+                {cargando ? <tr><td style={td} colSpan={9}>Cargando…</td></tr>
+                  : filtradas.length === 0 ? <tr><td style={td} colSpan={9}>No hay folios{busca ? " que coincidan" : ""}.</td></tr>
                   : filtradas.map((r) => (
                     <tr key={r.id}>
                       <td style={{ ...td, fontFamily: "monospace", fontWeight: 700, whiteSpace: "nowrap" }}>{r.folio}</td>
@@ -210,6 +237,11 @@ export default function MinutarioPage() {
                       <td style={td}>{r.area || "—"}</td>
                       <td style={{ ...td, maxWidth: 280 }}>{r.asunto || "—"}{r.referencia ? <div style={{ fontSize: 11.5, color: "var(--texto-suave)" }}>Ref: {r.referencia}</div> : null}</td>
                       <td style={{ ...td, whiteSpace: "nowrap" }}>{origenTxt(r.origen)}</td>
+                      <td style={{ ...td, whiteSpace: "nowrap", textAlign: "center" }}>
+                        {r.acuse_key
+                          ? <span style={{ fontSize: 12, fontWeight: 700, color: "#15803d", background: "#dcfce7", borderRadius: 6, padding: "2px 9px" }}>Sí</span>
+                          : <span style={{ fontSize: 12, fontWeight: 700, color: "#b45309", background: "#fef3c7", borderRadius: 6, padding: "2px 9px" }}>No</span>}
+                      </td>
                       <td style={{ ...td, whiteSpace: "nowrap" }}>
                         {r.acuse_key ? (
                           <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
