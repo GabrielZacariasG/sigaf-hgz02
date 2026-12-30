@@ -6,6 +6,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "../../../lib/supabaseClient";
 import { subirArchivo, abrirArchivo } from "../../../lib/archivoR2";
+import Icon from "../../components/Icon";
 
 const OFICINAS = ["Oficina de Presupuesto", "Oficina de Contabilidad", "Departamento de Finanzas"];
 const ANIO_ACTUAL = new Date().getFullYear();
@@ -34,7 +35,7 @@ function Combo({ value, onChange, onPick, opciones, placeholder }) {
               onMouseEnter={(e) => (e.currentTarget.style.background = "#eef7f1")} onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}>{o}</div>
           ))}
           {!exacto && value.trim() && (
-            <div style={{ padding: "8px 10px", fontSize: 12.5, color: "var(--verde-oscuro)", borderTop: filtered.length ? "1px solid var(--borde)" : "none" }}>➕ Nuevo: se agregará “{value.trim()}” al catálogo</div>
+            <div style={{ padding: "8px 10px", fontSize: 12.5, color: "var(--verde-oscuro)", borderTop: filtered.length ? "1px solid var(--borde)" : "none" }}>Nuevo: se agregará “{value.trim()}” al catálogo</div>
           )}
         </div>
       )}
@@ -188,7 +189,7 @@ export default function MinutarioPage() {
       <div style={{ display: "grid", gridTemplateColumns: "minmax(0,320px) 1fr", gap: 16, alignItems: "start" }}>
         {/* Tomar folio */}
         <div style={{ ...card, display: "grid", gap: 12 }}>
-          <div style={{ fontSize: 15, fontWeight: 700 }}>📝 Tomar folio</div>
+          <div style={{ fontSize: 15, fontWeight: 700, display: "flex", alignItems: "center", gap: 8 }}><Icon name="minutario" size={17} style={{ color: "var(--verde)" }} />Tomar folio</div>
           <div><span style={et}>Destinatario <span style={{ color: "var(--rojo)" }}>*</span></span>
             <Combo value={form.destinatario} onChange={(v) => setF("destinatario", v)} onPick={pickDest} opciones={destinatarios.map((d) => d.nombre)} placeholder="A quién va dirigido" />
           </div>
@@ -213,14 +214,14 @@ export default function MinutarioPage() {
         {/* Listado / buscar */}
         <div style={{ ...card, padding: 0, overflow: "hidden" }}>
           <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", padding: "12px 14px", borderBottom: "1px solid var(--borde)" }}>
-            <div style={{ fontSize: 15, fontWeight: 700 }}>📬 Minutario {anio}</div>
-            {!cargando && sinAcuse > 0 && <span title="Folios sin su acuse (PDF) en SIGAF" style={{ fontSize: 12, color: "#b45309", background: "#fef3c7", border: "1px solid #fcd34d", borderRadius: 6, padding: "3px 9px", fontWeight: 600 }}>⚠ {sinAcuse} sin acuse</span>}
-            {!cargando && filtradas.length > 0 && sinAcuse === 0 && <span style={{ fontSize: 12, color: "#15803d", background: "#dcfce7", border: "1px solid #86efac", borderRadius: 6, padding: "3px 9px", fontWeight: 600 }}>✔ todos con acuse</span>}
+            <div style={{ fontSize: 15, fontWeight: 700, display: "flex", alignItems: "center", gap: 8 }}><Icon name="minutario" size={17} style={{ color: "var(--verde)" }} />Minutario {anio}</div>
+            {!cargando && sinAcuse > 0 && <span title="Folios sin su acuse (PDF) en SIGAF" style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 12, color: "#b45309", background: "var(--ambar-claro)", border: "1px solid #EACB97", borderRadius: 6, padding: "3px 9px", fontWeight: 600 }}><Icon name="alerta" size={13} />{sinAcuse} sin acuse</span>}
+            {!cargando && filtradas.length > 0 && sinAcuse === 0 && <span style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 12, color: "var(--ok)", background: "var(--ok-claro)", border: "1px solid #AFD8BE", borderRadius: 6, padding: "3px 9px", fontWeight: 600 }}><Icon name="check" size={13} />todos con acuse</span>}
             <span style={{ marginRight: "auto" }} />
             <select style={{ ...inp, width: "auto" }} value={anio} onChange={(e) => setAnio(Number(e.target.value))}>{anios.map((a) => <option key={a} value={a}>{a}</option>)}</select>
             <input style={{ ...inp, width: 220 }} placeholder="Buscar folio, destinatario, asunto…" value={busca} onChange={(e) => setBusca(e.target.value)} />
             <label style={{ fontSize: 13, display: "inline-flex", alignItems: "center", gap: 5 }}><input type="checkbox" checked={soloMios} onChange={(e) => setSoloMios(e.target.checked)} /> Solo los míos</label>
-            <button className="boton secundario" style={{ fontSize: 13, padding: "7px 12px", borderColor: "var(--verde)", color: "var(--verde-oscuro)" }} onClick={exportarExcel} disabled={filtradas.length === 0} title="Descargar el minutario en Excel (incluye columna Adjunto Sí/No)">⬇ Excel</button>
+            <button className="boton secundario" style={{ fontSize: 13, padding: "7px 12px" }} onClick={exportarExcel} disabled={filtradas.length === 0} title="Descargar el minutario en Excel (incluye columna Adjunto Sí/No)"><Icon name="exportar" size={15} />Excel</button>
           </div>
           <div style={{ overflowX: "auto", maxHeight: 560 }}>
             <table style={{ width: "100%", borderCollapse: "collapse" }}>
@@ -245,15 +246,15 @@ export default function MinutarioPage() {
                       <td style={{ ...td, whiteSpace: "nowrap" }}>
                         {r.acuse_key ? (
                           <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-                            <button onClick={() => verAcuse(r)} style={{ background: "none", border: "none", color: "var(--verde-oscuro)", fontWeight: 700, cursor: "pointer", padding: 0, fontSize: 13, textAlign: "left" }}>📄 Ver acuse</button>
+                            <button onClick={() => verAcuse(r)} style={{ background: "none", border: "none", color: "var(--verde)", fontWeight: 700, cursor: "pointer", padding: 0, fontSize: 13, textAlign: "left", display: "inline-flex", alignItems: "center", gap: 6 }}><Icon name="documento" size={14} />Ver acuse</button>
                             <label style={{ fontSize: 10.5, color: "var(--texto-suave)", cursor: "pointer" }}>
-                              ✔ {r.acuse_fecha ? new Date(r.acuse_fecha).toLocaleDateString("es-MX") : ""} · <span style={{ textDecoration: "underline" }}>{subiendo === r.id ? "subiendo…" : "reemplazar"}</span>
+                              {r.acuse_fecha ? new Date(r.acuse_fecha).toLocaleDateString("es-MX") : ""} · <span style={{ textDecoration: "underline" }}>{subiendo === r.id ? "subiendo…" : "reemplazar"}</span>
                               <input type="file" accept="application/pdf" style={{ display: "none" }} disabled={subiendo === r.id} onChange={(e) => { subirAcuse(r, e.target.files?.[0]); e.target.value = ""; }} />
                             </label>
                           </div>
                         ) : (
-                          <label style={{ fontSize: 12.5, color: subiendo === r.id ? "var(--texto-suave)" : "var(--verde-oscuro)", cursor: subiendo === r.id ? "default" : "pointer", fontWeight: 600 }}>
-                            {subiendo === r.id ? "subiendo…" : "📤 Subir acuse"}
+                          <label style={{ fontSize: 12.5, color: subiendo === r.id ? "var(--texto-suave)" : "var(--verde)", cursor: subiendo === r.id ? "default" : "pointer", fontWeight: 600, display: "inline-flex", alignItems: "center", gap: 6 }}>
+                            <Icon name="subir" size={14} />{subiendo === r.id ? "subiendo…" : "Subir acuse"}
                             <input type="file" accept="application/pdf" style={{ display: "none" }} disabled={subiendo === r.id} onChange={(e) => { subirAcuse(r, e.target.files?.[0]); e.target.value = ""; }} />
                           </label>
                         )}
