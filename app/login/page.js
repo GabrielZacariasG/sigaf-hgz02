@@ -30,11 +30,12 @@ export default function Login() {
   return (
     <div className="pantalla-acceso">
       <form className="caja-acceso" onSubmit={entrar}>
+        <div className="acceso-logo"><img src="/imss.webp" alt="IMSS" /></div>
         <div className="acceso-marca">SIGAF</div>
         <div className="acceso-nombre">
-          Sistema Integral de Gestión y Avance de Facturación
+          Sistema de Gestión Administrativa y Financiera
         </div>
-        <div className="acceso-sede">Hospital General de Zona No. 02</div>
+        <div className="acceso-sede">IMSS · HGZ No. 2 · Aguascalientes</div>
 
         <div className="acceso-linea" />
 

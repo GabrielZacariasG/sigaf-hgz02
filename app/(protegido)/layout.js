@@ -104,15 +104,19 @@ export default function ProtegidoLayout({ children }) {
     "Usuario";
 
   return (
-    <div style={{ minHeight: "100vh" }}>
+    <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}>
       <TopNav />
 
       {/* Las pantallas tipo cédula (tablas anchas) usan todo el ancho del monitor */}
       <main style={["/cedula", "/comprobantes", "/contratos", "/dictamenes", "/minutario", "/fondo-fijo"].some((p) => pathname?.startsWith(p))
-        ? { padding: "16px 20px", maxWidth: "none", margin: 0 }
-        : { padding: 24, maxWidth: 1100, margin: "0 auto" }}>
+        ? { padding: "16px 20px", maxWidth: "none", margin: 0, width: "100%", flex: "1 0 auto" }
+        : { padding: 24, maxWidth: 1100, margin: "0 auto", width: "100%", flex: "1 0 auto" }}>
         {children}
       </main>
+      <footer className="pie-inst">
+        <span>Instituto Mexicano del Seguro Social · HGZ No. 2, Aguascalientes · Oficina de Presupuesto</span>
+        <span>SIGAF · Sistema de Gestión Administrativa y Financiera</span>
+      </footer>
     </div>
   );
 }

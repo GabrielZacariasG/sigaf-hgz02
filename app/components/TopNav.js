@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
 import { supabase } from "../../lib/supabaseClient";
+import Icon from "./Icon";
 
 // Navegación unificada de SIGAF. Se usa igual en la home y en todas las
 // pantallas internas. Detecta el rol y muestra SOLO lo que le toca a cada
@@ -18,31 +19,31 @@ const CARGO = {
 
 // Menús por rol. Un item con `items` es un desplegable.
 function menuPara(perfil, jefatura) {
-  if (perfil === "admin") return [{ label: "Panel de dirección", href: "/admin", icon: "📊" }];
+  if (perfil === "admin") return [{ label: "Panel de dirección", href: "/admin", icon: "panel" }];
   if (perfil === "jefe") {
-    const items = [{ label: "Validación del servicio", href: "/validacion", icon: "✔️" }];
+    const items = [{ label: "Validación del servicio", href: "/validacion", icon: "validacion" }];
     // El devengo de víveres solo lo captura Nutrición; el resto de jefes no lo ve.
-    if (/nutri/i.test(jefatura || "")) items.push({ label: "Devengo de víveres", href: "/devengo", icon: "🥦" });
+    if (/nutri/i.test(jefatura || "")) items.push({ label: "Devengo de víveres", href: "/devengo", icon: "devengo" });
     return items;
   }
   if (perfil === "auo") return [
-    { label: "Inicio", href: "/", icon: "◧" },
-    { label: "Facturas", icon: "🧾", items: [
+    { label: "Inicio", href: "/", icon: "inicio" },
+    { label: "Facturas", icon: "facturas", items: [
       { label: "Capturar factura", href: "/facturas/nueva", desc: "Ingreso de ventanilla" },
       { label: "Seguimiento", href: "/facturas", desc: "Dónde va cada factura" },
     ] },
-    { label: "Oficios", href: "/oficios", icon: "📨" },
+    { label: "Oficios", href: "/oficios", icon: "oficios" },
   ];
   // Presupuesto / Finanzas (completo)
   return [
-    { label: "Inicio", href: "/", icon: "◧" },
-    { label: "Facturas", icon: "🧾", items: [
+    { label: "Inicio", href: "/", icon: "inicio" },
+    { label: "Facturas", icon: "facturas", items: [
       { label: "Seguimiento", href: "/facturas", desc: "Estatus y circuitos de firmas" },
       { label: "Capturar factura", href: "/facturas/nueva", desc: "Ingreso de ventanilla" },
       { label: "Validación del servicio", href: "/validacion", desc: "Cumplimiento / incumplimiento" },
       { label: "Oficios emitidos", href: "/oficios", desc: "Buscar por folio" },
     ] },
-    { label: "Presupuesto", icon: "💰", items: [
+    { label: "Presupuesto", icon: "presupuesto", items: [
       { label: "Cédula de gasto", href: "/cedula", desc: "Avance presupuestal (lo que se usa)" },
       { label: "Contratos", href: "/contratos", desc: "Cédula de contratos y apoyos" },
       { label: "Folios de subrogados", href: "/subrogados", desc: "Devengo, facturados y cancelados por contrato" },
@@ -50,12 +51,12 @@ function menuPara(perfil, jefatura) {
       { label: "Dictámenes", href: "/dictamenes", desc: "Suficiencia FINAT (IMKK036)" },
       { label: "Fondo fijo", href: "/fondo-fijo", desc: "Pliegos, otras cuentas y reembolsos" },
     ] },
-    { label: "Catálogos", href: "/catalogos", icon: "📚" },
-    { label: "Reportes", icon: "📈", items: [
+    { label: "Catálogos", href: "/catalogos", icon: "catalogos" },
+    { label: "Reportes", icon: "reportes", items: [
       { label: "Cargar reportes", href: "/comprobantes", desc: "OOAD / FINAT + disponibilidad" },
       { label: "Exportar reportes", href: "/reportes", desc: "Consultas en Excel o PDF" },
     ] },
-    { label: "Minutario", href: "/minutario", icon: "📑" },
+    { label: "Minutario", href: "/minutario", icon: "minutario" },
   ];
 }
 
@@ -114,7 +115,7 @@ export default function TopNav() {
   const menu = menuPara(perfil, jefatura);
   // Solo Presupuesto/Finanzas pueden dar de alta usuarios.
   if (perfil === "full" && ["jefe_presupuesto", "jefa_finanzas"].includes(rolExacto)) {
-    menu.push({ label: "Usuarios", href: "/usuarios", icon: "👥" });
+    menu.push({ label: "Usuarios", href: "/usuarios", icon: "usuarios" });
   }
   const activo = (m) => {
     if (m.href) return m.href === "/" ? pathname === "/" : pathname.startsWith(m.href);
@@ -124,21 +125,27 @@ export default function TopNav() {
   const linkBase = { color: "#eafff4", textDecoration: "none", fontSize: 13.5, padding: "8px 13px", borderRadius: 8, display: "inline-flex", alignItems: "center", gap: 6, cursor: "pointer", border: "none", background: "transparent", fontFamily: "inherit" };
   const linkAct = { background: "rgba(255,255,255,0.17)", color: "#fff", fontWeight: 700 };
 
+  const inicioHref = perfil === "admin" ? "/admin" : perfil === "jefe" ? "/validacion" : "/";
   return (
-    <header ref={ref} style={{ position: "sticky", top: 0, zIndex: 20, background: "linear-gradient(90deg,#0b5d3b,#0e6b44)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 20px", height: 56, boxShadow: "0 2px 10px rgba(0,0,0,0.12)" }}>
+    <header ref={ref} style={{ position: "sticky", top: 0, zIndex: 20, background: "var(--verde)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 20px", height: 60, borderTop: "3px solid var(--oro)", boxShadow: "0 1px 0 rgba(0,0,0,0.18)" }}>
       <div style={{ display: "flex", alignItems: "center" }}>
-        <Link href={perfil === "admin" ? "/admin" : perfil === "jefe" ? "/validacion" : "/"} style={{ color: "#fff", textDecoration: "none", display: "flex", alignItems: "center", gap: 9, marginRight: 22 }}>
-          <span style={{ width: 8, height: 8, borderRadius: "50%", background: "#7fd1a6" }} />
-          <strong style={{ fontSize: 15, letterSpacing: 0.2 }}>SIGAF · HGZ No. 02</strong>
+        <Link href={inicioHref} style={{ color: "#fff", textDecoration: "none", display: "flex", alignItems: "center", gap: 13, marginRight: 6 }}>
+          <span style={{ width: 42, height: 42, borderRadius: 8, background: "#fff", border: "1px solid rgba(255,255,255,.4)", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden", padding: 4 }}>
+            <img src="/imss.webp" alt="IMSS" style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "top center" }} />
+          </span>
+          <span style={{ paddingRight: 14, borderRight: "1px solid rgba(255,255,255,.22)", marginRight: 2 }}>
+            <strong style={{ fontSize: 18, fontWeight: 800, letterSpacing: 1, display: "block", lineHeight: 1.1 }}>SIGAF</strong>
+            <span style={{ fontSize: 10.5, opacity: 0.8, letterSpacing: 0.2 }}>IMSS · HGZ No. 2 · Aguascalientes</span>
+          </span>
         </Link>
-        <nav style={{ display: "flex", gap: 3 }}>
+        <nav style={{ display: "flex", gap: 2 }}>
           {menu.map((m, i) => m.items ? (
             <div key={m.label} style={{ position: "relative" }}>
               <button onClick={() => setAbierto(abierto === i ? null : i)} style={{ ...linkBase, ...(activo(m) ? linkAct : {}) }}>
-                <span>{m.icon}</span>{m.label}<span style={{ fontSize: 10, opacity: 0.8 }}>▾</span>
+                <Icon name={m.icon} size={16} />{m.label}<Icon name="chevron" size={13} style={{ opacity: 0.75 }} />
               </button>
               {abierto === i && (
-                <div style={{ position: "absolute", top: 46, left: 0, background: "#fff", border: "1px solid #e2e7e4", borderRadius: 12, boxShadow: "0 14px 40px rgba(0,0,0,0.18)", padding: 8, width: 268, zIndex: 30 }}>
+                <div style={{ position: "absolute", top: 48, left: 0, background: "#fff", border: "1px solid #e2e7e4", borderRadius: 12, boxShadow: "0 14px 40px rgba(0,0,0,0.18)", padding: 8, width: 272, zIndex: 30 }}>
                   {m.items.map((it) => (
                     <Link key={it.href} href={it.href} style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: "9px 11px", borderRadius: 9, textDecoration: "none", color: "#1c2521", background: pathname.startsWith(it.href) ? "#eef7f1" : "transparent" }}>
                       <span style={{ fontSize: 13.5 }}>
@@ -152,17 +159,17 @@ export default function TopNav() {
             </div>
           ) : (
             <Link key={m.label} href={m.href} style={{ ...linkBase, ...(activo(m) ? linkAct : {}) }}>
-              <span>{m.icon}</span>{m.label}
+              <Icon name={m.icon} size={16} />{m.label}
             </Link>
           ))}
         </nav>
       </div>
       <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-        <div style={{ textAlign: "right", lineHeight: 1.2 }}>
+        <div style={{ textAlign: "right", lineHeight: 1.25 }}>
           <div style={{ fontSize: 13, fontWeight: 600 }}>{nombre || "Usuario"}</div>
-          {cargo && <div style={{ fontSize: 11, opacity: 0.82 }}>{cargo}</div>}
+          {cargo && <div style={{ fontSize: 10.5, opacity: 0.82 }}>{cargo}</div>}
         </div>
-        <button onClick={salir} style={{ background: "transparent", color: "#fff", border: "1px solid rgba(255,255,255,0.55)", borderRadius: 8, padding: "7px 14px", fontSize: 13, cursor: "pointer" }}>Salir</button>
+        <button onClick={salir} style={{ background: "transparent", color: "#fff", border: "1px solid rgba(255,255,255,0.5)", borderRadius: 8, padding: "7px 13px", fontSize: 12.5, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 6, fontFamily: "inherit" }}><Icon name="salir" size={14} />Salir</button>
       </div>
     </header>
   );
