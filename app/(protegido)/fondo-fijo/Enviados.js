@@ -11,11 +11,6 @@ import DetalleGasto from "./DetalleGasto";
 import { folioOficio } from "./Reembolsos";
 import { subirArchivo, abrirArchivo } from "../../../lib/archivoR2";
 
-// Carpeta de OneDrive donde se suben los PDFs escaneados de los reembolsos (UNA sola para todos).
-// SIGAF solo abre la carpeta; el PDF se nombra con el número de solicitud para ubicarlo. Ya no se
-// sube a SIGAF (no gasta almacenamiento). Para cambiarla, edita esta liga.
-const CARPETA_REEMBOLSOS = "https://imssmx-my.sharepoint.com/personal/gabriel_zacariasg_imss_gob_mx/_layouts/15/onedrive.aspx?id=%2Fpersonal%2Fgabriel_zacariasg_imss_gob_mx%2FDocuments%2FReembolsos";
-
 export default function Enviados({ gastos, reembolsos, recargar }) {
   const [comps, setComps] = useState([]);
   const [msg, setMsg] = useState(null);
@@ -103,11 +98,7 @@ export default function Enviados({ gastos, reembolsos, recargar }) {
     setMsg(error ? { error: true, t: error.message } : { t: `${r.solicitud}: referencia de pago ${val ? `guardada (${val})` : "borrada"}.` });
     if (!error) { setCheques((s) => { const n = { ...s }; delete n[r.id]; return n; }); await recargar(); }
   };
-  // ---- Escaneo (PDF) del reembolso: se sube/consulta en la carpeta "Reembolsos" de OneDrive ----
-  // Ya NO se sube a SIGAF (no gasta almacenamiento). SIGAF solo abre la carpeta; el PDF se nombra
-  // con el número de solicitud para ubicarlo.
-  const abrirReembolsos = () => window.open(CARPETA_REEMBOLSOS, "_blank", "noopener,noreferrer");
-  // Recibo escaneado del reembolso, DIRECTO en SIGAF (R2) y ligado a la solicitud.
+  // ---- Recibo escaneado del reembolso, DIRECTO en SIGAF (R2) y ligado a la solicitud. ----
   const subirReciboReem = async (r, file) => {
     if (!file) return;
     const okTipo = file.type === "application/pdf" || /^image\//.test(file.type) || /\.(pdf|jpe?g|png|webp)$/i.test(file.name);
@@ -140,7 +131,6 @@ export default function Enviados({ gastos, reembolsos, recargar }) {
       <Mensaje msg={msg} />
       <div style={{ fontSize: 12.5, color: "var(--verde-oscuro)", marginBottom: 10, background: "var(--verde-claro)", border: "1px solid var(--verde-oscuro)", borderRadius: 8, padding: "8px 12px", display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
         <span>📎 Sube el <strong>recibo escaneado</strong> de cada reembolso con el botón <strong>Recibo</strong> de su fila (PDF o imagen); queda guardado en SIGAF y ligado a la solicitud.</span>
-        <button className="boton secundario" style={{ ...miniBtn, borderColor: "var(--verde)", color: "var(--verde-oscuro)" }} onClick={abrirReembolsos}>Carpeta OneDrive (anteriores) ↗</button>
       </div>
       <table className="ff-enviados" style={{ width: "100%", borderCollapse: "collapse" }}>
         <thead>

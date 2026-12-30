@@ -155,7 +155,6 @@ export default function FacturaEstatusPage() {
   const [mensaje, setMensaje] = useState("");
   const [rol, setRol] = useState(null);              // rol del usuario (para permiso de eliminar)
   const [eliminando, setEliminando] = useState(false);
-  const [carpetaProv, setCarpetaProv] = useState(""); // carpeta de OneDrive del proveedor (legado)
   const [adjunto, setAdjunto] = useState(null);       // escaneo de la factura en R2 (factura_adjuntos)
   const [subiendoFac, setSubiendoFac] = useState(false);
 
@@ -237,10 +236,6 @@ export default function FacturaEstatusPage() {
     }
     setFactura(rFac.data);
     setHistorial(rHist.data || []);
-    // Carpeta de OneDrive del proveedor (si la columna aún no existe, queda vacía sin romper la pantalla)
-    if (rFac.data.proveedor_id)
-      supabase.from("proveedores").select("carpeta_onedrive").eq("id", rFac.data.proveedor_id).maybeSingle()
-        .then(({ data }) => setCarpetaProv(String(data?.carpeta_onedrive || "").trim())).catch(() => setCarpetaProv(""));
     // Escaneo de la factura (PDF/imagen) guardado en R2 vía factura_adjuntos
     supabase.from("factura_adjuntos").select("path, nombre, subido_at").eq("factura_id", rFac.data.id).maybeSingle()
       .then(({ data }) => setAdjunto(data || null)).catch(() => setAdjunto(null));
@@ -438,12 +433,6 @@ export default function FacturaEstatusPage() {
     await cargar();
   }
 
-  // ---- Factura escaneada: abrir la carpeta del proveedor en OneDrive/SharePoint ----
-  // Cada proveedor tiene UNA carpeta (Catálogos → Proveedores). SIGAF solo la abre
-  // para subir el PDF o para consultarlo; no guarda ninguna liga por factura.
-  const abrirCarpeta = () => {
-    if (/^https?:\/\//i.test(carpetaProv)) window.open(carpetaProv, "_blank", "noopener,noreferrer");
-  };
   // ---- Factura escaneada en R2 (directo en SIGAF): subir / ver ----
   const subirFactura = async (file) => {
     if (!file) return;
@@ -483,9 +472,8 @@ export default function FacturaEstatusPage() {
   const nextGen = idxGen >= 0 && idxGen < FLUJO_GENERAL.length - 1 ? FLUJO_GENERAL[idxGen + 1] : null;
   const capNombre = factura.capitulos?.nombre;
   const sinAdminContrato = capNombre === "Compra Emergente";
-  // La factura escaneada (abrir la carpeta del proveedor en OneDrive) aplica a todo capítulo menos Compra Emergente.
+  // El escaneo de la factura (guardado en SIGAF) aplica a todo capítulo menos Compra Emergente.
   const aplicaEscaneo = capNombre !== "Compra Emergente";
-  const puedeConfigCarpeta = rol === "jefe_presupuesto" || rol === "jefa_finanzas";
   const flujoFirmas = flujoFirmasDe(capNombre); // circuito corto en CE (sin admin de contrato)
   const bloqueoOoad = nextGen === "enviada_ooad" && !puedeEnviarOoad(factura.estatus_firmas, generaPR ? factura.estatus_pedido_recepcion : "generado", capNombre);
 
@@ -583,7 +571,7 @@ export default function FacturaEstatusPage() {
         <div style={{ gridColumn: "1 / -1" }}><Link href={`/facturas/${factura.id}/detalle`}>Ver / capturar detalle de servicios →</Link></div>
       </div>
 
-      {/* Factura escaneada — abre la carpeta del proveedor en OneDrive (subir / consultar) */}
+      {/* Factura escaneada — se sube y se consulta directo en SIGAF (R2) */}
       {aplicaEscaneo && (
         <div style={{ background: "var(--blanco)", border: "1px solid var(--borde)", borderRadius: 10, padding: "14px 16px", margin: "12px 0" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
@@ -614,7 +602,6 @@ export default function FacturaEstatusPage() {
             {adjunto
               ? <>✔ Factura escaneada{adjunto.subido_at ? ` · subida ${new Date(adjunto.subido_at).toLocaleDateString("es-MX")}` : ""}, guardada en SIGAF.</>
               : <>Aún sin escaneo. Acepta PDF o imagen (tope 20 MB).</>}
-            {carpetaProv && <> · <button onClick={abrirCarpeta} style={{ background: "none", border: "none", color: "var(--verde-oscuro)", cursor: "pointer", padding: 0, fontSize: 12, textDecoration: "underline" }}>📂 Carpeta OneDrive (archivos anteriores) ↗</button></>}
           </div>
         </div>
       )}
