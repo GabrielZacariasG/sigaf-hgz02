@@ -130,8 +130,8 @@ export default function TopNav() {
     <header ref={ref} style={{ position: "sticky", top: 0, zIndex: 20, background: "var(--verde)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 20px", height: 60, borderTop: "3px solid var(--oro)", boxShadow: "0 1px 0 rgba(0,0,0,0.18)" }}>
       <div style={{ display: "flex", alignItems: "center" }}>
         <Link href={inicioHref} style={{ color: "#fff", textDecoration: "none", display: "flex", alignItems: "center", gap: 13, marginRight: 6 }}>
-          <span style={{ width: 42, height: 42, borderRadius: 8, background: "#fff", border: "1px solid rgba(255,255,255,.4)", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden", padding: 4 }}>
-            <img src="/imss.webp" alt="IMSS" style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "top center" }} />
+          <span style={{ width: 42, height: 42, borderRadius: 8, background: "#fff", border: "1px solid rgba(255,255,255,.4)", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden", padding: 5 }}>
+            <img src="/imss-escudo.png" alt="IMSS" style={{ width: "100%", height: "100%", objectFit: "contain" }} />
           </span>
           <span style={{ paddingRight: 14, borderRight: "1px solid rgba(255,255,255,.22)", marginRight: 2 }}>
             <strong style={{ fontSize: 18, fontWeight: 800, letterSpacing: 1, display: "block", lineHeight: 1.1 }}>SIGAF</strong>
