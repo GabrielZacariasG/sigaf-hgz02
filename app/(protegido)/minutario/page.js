@@ -13,8 +13,8 @@ const ANIO_ACTUAL = new Date().getFullYear();
 const card = { background: "var(--blanco)", border: "1px solid var(--borde)", borderRadius: 12, padding: "16px 18px" };
 const et = { fontSize: 12, color: "var(--texto-suave)", display: "block", marginBottom: 4 };
 const inp = { width: "100%", padding: "9px 11px", border: "1px solid var(--borde)", borderRadius: 8, fontSize: 14, fontFamily: "inherit", boxSizing: "border-box" };
-const th = { textAlign: "left", fontSize: 12, color: "var(--texto-suave)", padding: "7px 10px", borderBottom: "1px solid var(--borde)", whiteSpace: "nowrap" };
-const td = { padding: "7px 10px", borderBottom: "1px solid var(--borde)", fontSize: 13.5, verticalAlign: "top" };
+const th = { textAlign: "left", fontSize: 11.5, color: "var(--texto-suave)", padding: "6px 8px", borderBottom: "1px solid var(--borde)", whiteSpace: "nowrap" };
+const td = { padding: "6px 8px", borderBottom: "1px solid var(--borde)", fontSize: 13, verticalAlign: "top" };
 
 // Combobox con autocompletar: sugiere de `opciones` (strings) para unificar.
 function Combo({ value, onChange, onPick, opciones, placeholder }) {
@@ -156,13 +156,13 @@ export default function MinutarioPage() {
   const completo = form.destinatario.trim() && form.area.trim() && form.asunto.trim() && form.oficina;
 
   return (
-    <div style={{ maxWidth: 1100, margin: "0 auto" }}>
+    <div style={{ maxWidth: "min(1500px, 100%)", margin: "0 auto" }}>
       <h1 style={{ fontSize: 24, margin: "4px 0 2px" }}>Minutario</h1>
       <p style={{ fontSize: 13.5, color: "var(--texto-suave)", marginTop: 0 }}>Correspondencia de la unidad. Toma un folio para tus oficios; el consecutivo es único por año: <strong>010102/610200/JF0001/{ANIO_ACTUAL}</strong>.</p>
 
       {msg && <div style={{ background: msg.error ? "var(--rojo-claro)" : "var(--verde-claro)", color: msg.error ? "var(--rojo)" : "var(--verde-oscuro)", borderRadius: 8, padding: "8px 12px", fontSize: 13, marginBottom: 12 }}>{msg.t}</div>}
 
-      <div style={{ display: "grid", gridTemplateColumns: "minmax(0,370px) 1fr", gap: 18, alignItems: "start" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(0,320px) 1fr", gap: 16, alignItems: "start" }}>
         {/* Tomar folio */}
         <div style={{ ...card, display: "grid", gap: 12 }}>
           <div style={{ fontSize: 15, fontWeight: 700 }}>📝 Tomar folio</div>
