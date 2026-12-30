@@ -108,7 +108,7 @@ export default function ProtegidoLayout({ children }) {
       <TopNav />
 
       {/* Las pantallas tipo cédula (tablas anchas) usan todo el ancho del monitor */}
-      <main style={["/cedula", "/comprobantes", "/contratos", "/dictamenes"].some((p) => pathname?.startsWith(p))
+      <main style={["/cedula", "/comprobantes", "/contratos", "/dictamenes", "/minutario", "/fondo-fijo"].some((p) => pathname?.startsWith(p))
         ? { padding: "16px 20px", maxWidth: "none", margin: 0 }
         : { padding: 24, maxWidth: 1100, margin: "0 auto" }}>
         {children}
