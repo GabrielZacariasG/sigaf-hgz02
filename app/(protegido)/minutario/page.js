@@ -5,6 +5,7 @@
 // para que queden UNIFICADOS. También se consulta el listado de folios generados.
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "../../../lib/supabaseClient";
+import { subirArchivo, abrirArchivo } from "../../../lib/archivoR2";
 
 const OFICINAS = ["Oficina de Presupuesto", "Oficina de Contabilidad", "Departamento de Finanzas"];
 const ANIO_ACTUAL = new Date().getFullYear();
@@ -55,6 +56,7 @@ export default function MinutarioPage() {
   const [busca, setBusca] = useState("");
   const [soloMios, setSoloMios] = useState(false);
   const [miId, setMiId] = useState(null);
+  const [subiendo, setSubiendo] = useState(null); // id del folio cuyo acuse se está subiendo
 
   const cargar = async () => {
     const { data, error } = await supabase.from("minutario").select("*").eq("anio", anio).order("folio_num", { ascending: false });
@@ -118,6 +120,23 @@ export default function MinutarioPage() {
     if (Number(row?.anio) !== Number(anio)) setAnio(Number(row.anio)); else await cargar();
   };
 
+  // --- Acuse (archivo del oficio firmado, en R2) ---
+  const subirAcuse = async (r, file) => {
+    if (!file) return;
+    if (file.type !== "application/pdf" && !/\.pdf$/i.test(file.name)) { setMsg({ error: true, t: "El acuse debe ser un PDF." }); return; }
+    setSubiendo(r.id); setMsg(null);
+    try {
+      const up = await subirArchivo(file, "acuses", r.folio);
+      const fecha = new Date().toISOString();
+      const { error } = await supabase.from("minutario").update({ acuse_key: up.key, acuse_nombre: up.nombre, acuse_fecha: fecha }).eq("id", r.id);
+      if (error) throw new Error(error.message);
+      setLista((prev) => prev.map((x) => x.id === r.id ? { ...x, acuse_key: up.key, acuse_nombre: up.nombre, acuse_fecha: fecha } : x));
+      setMsg({ error: false, t: `Acuse del folio ${r.folio} subido.` });
+    } catch (e) { setMsg({ error: true, t: e.message || "No se pudo subir el acuse." }); }
+    setSubiendo(null);
+  };
+  const verAcuse = async (r) => { try { await abrirArchivo(r.acuse_key); } catch (e) { setMsg({ error: true, t: e.message || "No se pudo abrir el acuse." }); } };
+
   const filtradas = useMemo(() => {
     const k = busca.trim().toLowerCase();
     return lista.filter((r) => {
@@ -178,10 +197,10 @@ export default function MinutarioPage() {
           </div>
           <div style={{ overflowX: "auto", maxHeight: 560 }}>
             <table style={{ width: "100%", borderCollapse: "collapse" }}>
-              <thead><tr>{["Folio", "Fecha", "Oficina", "Destinatario", "Área", "Asunto", "Tipo"].map((t) => <th key={t} style={th}>{t}</th>)}</tr></thead>
+              <thead><tr>{["Folio", "Fecha", "Oficina", "Destinatario", "Área", "Asunto", "Tipo", "Acuse"].map((t) => <th key={t} style={th}>{t}</th>)}</tr></thead>
               <tbody>
-                {cargando ? <tr><td style={td} colSpan={7}>Cargando…</td></tr>
-                  : filtradas.length === 0 ? <tr><td style={td} colSpan={7}>No hay folios{busca ? " que coincidan" : ""}.</td></tr>
+                {cargando ? <tr><td style={td} colSpan={8}>Cargando…</td></tr>
+                  : filtradas.length === 0 ? <tr><td style={td} colSpan={8}>No hay folios{busca ? " que coincidan" : ""}.</td></tr>
                   : filtradas.map((r) => (
                     <tr key={r.id}>
                       <td style={{ ...td, fontFamily: "monospace", fontWeight: 700, whiteSpace: "nowrap" }}>{r.folio}</td>
@@ -191,6 +210,22 @@ export default function MinutarioPage() {
                       <td style={td}>{r.area || "—"}</td>
                       <td style={{ ...td, maxWidth: 280 }}>{r.asunto || "—"}{r.referencia ? <div style={{ fontSize: 11.5, color: "var(--texto-suave)" }}>Ref: {r.referencia}</div> : null}</td>
                       <td style={{ ...td, whiteSpace: "nowrap" }}>{origenTxt(r.origen)}</td>
+                      <td style={{ ...td, whiteSpace: "nowrap" }}>
+                        {r.acuse_key ? (
+                          <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                            <button onClick={() => verAcuse(r)} style={{ background: "none", border: "none", color: "var(--verde-oscuro)", fontWeight: 700, cursor: "pointer", padding: 0, fontSize: 13, textAlign: "left" }}>📄 Ver acuse</button>
+                            <label style={{ fontSize: 10.5, color: "var(--texto-suave)", cursor: "pointer" }}>
+                              ✔ {r.acuse_fecha ? new Date(r.acuse_fecha).toLocaleDateString("es-MX") : ""} · <span style={{ textDecoration: "underline" }}>{subiendo === r.id ? "subiendo…" : "reemplazar"}</span>
+                              <input type="file" accept="application/pdf" style={{ display: "none" }} disabled={subiendo === r.id} onChange={(e) => { subirAcuse(r, e.target.files?.[0]); e.target.value = ""; }} />
+                            </label>
+                          </div>
+                        ) : (
+                          <label style={{ fontSize: 12.5, color: subiendo === r.id ? "var(--texto-suave)" : "var(--verde-oscuro)", cursor: subiendo === r.id ? "default" : "pointer", fontWeight: 600 }}>
+                            {subiendo === r.id ? "subiendo…" : "📤 Subir acuse"}
+                            <input type="file" accept="application/pdf" style={{ display: "none" }} disabled={subiendo === r.id} onChange={(e) => { subirAcuse(r, e.target.files?.[0]); e.target.value = ""; }} />
+                          </label>
+                        )}
+                      </td>
                     </tr>
                   ))}
               </tbody>
