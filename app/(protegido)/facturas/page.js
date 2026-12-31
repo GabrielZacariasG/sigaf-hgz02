@@ -17,6 +17,7 @@ import { leerTodo } from "../../../lib/paginar";
 import { liberarFoliosDeFactura } from "../../../lib/subrogadosCarga";
 import { liberarFoliosTrasladoDeFactura } from "../../../lib/trasladosCarga";
 import { formatCR } from "../../../lib/formatoCR";
+import { EJERCICIO_ACTUAL, EJERCICIOS } from "../../../lib/ejercicio";
 import ResumenServicios from "./ResumenServicios";
 
 // Estatus generales desde los que una factura puede salir a pago con oficio EP.
@@ -69,6 +70,7 @@ const ETAPA_LABEL = Object.fromEntries(ETAPAS.map((e) => [e.key, e.label]));
 
 export default function FacturasListaPage() {
   const [facturas, setFacturas] = useState([]);
+  const [ejercicio, setEjercicio] = useState(EJERCICIO_ACTUAL); // año a seguir; "todos" = sin filtro
   const [cargando, setCargando] = useState(true);
   const [mensaje, setMensaje] = useState("");
   const [busqueda, setBusqueda] = useState("");
@@ -161,7 +163,7 @@ export default function FacturasListaPage() {
       // Todo por páginas: Supabase corta en 1,000 filas y el historial (3 ejes) ya pasa de eso.
       const [rFac, a, h] = await Promise.all([
         leerTodo((d, hst) => supabase.from("facturas").select(
-          "id, created_at, folio_ingreso, folio_proveedor, importe_factura, validacion_ok, cr_contrarecibo, orden_compra, estatus_general, estatus_firmas, estatus_pedido_recepcion, ce_destino, dev_solicitada, dev_solicitada_motivo, dev_solicitada_jefe_id, es_pasivo, periodo_inicio, periodo_fin, contratos ( numero_interno ), proveedores ( razon_social ), capitulos ( nombre ), partidas ( cuenta_prei, cuenta_finat )"
+          "id, created_at, folio_ingreso, folio_proveedor, importe_factura, validacion_ok, cr_contrarecibo, orden_compra, estatus_general, estatus_firmas, estatus_pedido_recepcion, ce_destino, dev_solicitada, dev_solicitada_motivo, dev_solicitada_jefe_id, es_pasivo, anio_asignado, anio_presupuestal, periodo_inicio, periodo_fin, contratos ( numero_interno ), proveedores ( razon_social ), capitulos ( nombre ), partidas ( cuenta_prei, cuenta_finat )"
         ).eq("anulada", false).order("id").range(d, hst)),
         leerTodo((d, hst) => supabase.from("alertas_config").select("circuito, estatus, dias_umbral").range(d, hst)),
         leerTodo((d, hst) => supabase.from("factura_estatus_historial").select("factura_id, circuito, estatus, fecha").order("id").range(d, hst)),
@@ -205,10 +207,17 @@ export default function FacturasListaPage() {
     return () => clearTimeout(t);
   }, [mensaje]);
 
+  // Facturas del ejercicio elegido (por anio_asignado = año en que se liquidan).
+  // El pasivo 2026 (anio_asignado 2027) cuenta en 2027; lo pagado en 2026 queda en 2026.
+  const facturasEj = useMemo(
+    () => (ejercicio === "todos" ? facturas : facturas.filter((f) => Number(f.anio_asignado) === ejercicio)),
+    [facturas, ejercicio]
+  );
+
   const resumen = useMemo(() => {
     const porEstatus = {}, porCapitulo = {}, porEtapa = {};
     let estancadas = 0, montoTotal = 0, conCR = 0, devueltas = 0, devSolic = 0;
-    for (const f of facturas) {
+    for (const f of facturasEj) {
       const e = (porEstatus[f.estatus_general] ||= { n: 0, monto: 0 });
       e.n++; e.monto += Number(f.importe_factura) || 0;
       const et = (porEtapa[f.etapa] ||= { n: 0, monto: 0 });
@@ -224,17 +233,17 @@ export default function FacturasListaPage() {
       montoTotal += Number(f.importe_factura) || 0;
     }
     return { porEstatus, porCapitulo, porEtapa, estancadas, montoTotal, conCR, devueltas, devSolic };
-  }, [facturas]);
+  }, [facturasEj]);
 
   const capitulos = useMemo(() => Object.keys(resumen.porCapitulo).sort(), [resumen]);
-  const proveedores = useMemo(() => [...new Set(facturas.map((f) => f.prov))].sort(), [facturas]);
-  const contratos = useMemo(() => [...new Set(facturas.map((f) => f.contrato))].sort(), [facturas]);
+  const proveedores = useMemo(() => [...new Set(facturasEj.map((f) => f.prov))].sort(), [facturasEj]);
+  const contratos = useMemo(() => [...new Set(facturasEj.map((f) => f.contrato))].sort(), [facturasEj]);
 
   const filtradas = useMemo(() => {
     const q = busqueda.trim().toLowerCase();
     const pv = fProv.trim().toLowerCase();
     const ct = fContrato.trim().toLowerCase();
-    return facturas.filter((f) => {
+    return facturasEj.filter((f) => {
       if (fEstatus && f.estatus_general !== fEstatus) return false;
       if (fEtapa && f.etapa !== fEtapa) return false;
       if (fCapitulo && f.capNom !== fCapitulo) return false;
@@ -253,7 +262,7 @@ export default function FacturasListaPage() {
     }).sort((a, b) => (a.estancada !== b.estancada ? (a.estancada ? -1 : 1)
       : (a.estatus_general === "gasto_reflejado") !== (b.estatus_general === "gasto_reflejado") ? (a.estatus_general === "gasto_reflejado" ? 1 : -1)
       : (b.gen.dias ?? -1) - (a.gen.dias ?? -1)));
-  }, [facturas, busqueda, fProv, fContrato, fEstatus, fEtapa, fCapitulo, soloCR, soloDevSolic, soloEstancadas, soloDiscrep, ocultarCompl]);
+  }, [facturasEj, busqueda, fProv, fContrato, fEstatus, fEtapa, fCapitulo, soloCR, soloDevSolic, soloEstancadas, soloDiscrep, ocultarCompl]);
 
   // Agrupación
   const grupos = useMemo(() => {
@@ -921,8 +930,14 @@ export default function FacturasListaPage() {
       <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
         <h1 style={{ fontSize: 22, margin: 0 }}>Seguimiento de facturas</h1>
         <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+          <select value={ejercicio} onChange={(e) => setEjercicio(e.target.value === "todos" ? "todos" : Number(e.target.value))}
+            title="Ejercicio a seguir (por año de liquidación)"
+            style={{ padding: "6px 10px", borderRadius: 8, border: "1px solid var(--verde)", fontSize: 13, fontWeight: 700, color: "var(--verde)", background: "var(--blanco)" }}>
+            {EJERCICIOS.map((a) => <option key={a} value={a}>Ejercicio {a}</option>)}
+            <option value="todos">Todos los años</option>
+          </select>
           <div style={{ fontSize: 13, color: "var(--texto-suave)" }}>
-            {facturas.length} facturas · {money(resumen.montoTotal)} · {resumen.conCR} con CR
+            {facturasEj.length} facturas · {money(resumen.montoTotal)} · {resumen.conCR} con CR
             {resumen.estancadas > 0 && <span style={{ color: "var(--rojo)", fontWeight: 600 }}>{" · "}{resumen.estancadas} estancada(s)</span>}
           </div>
           <button className="boton secundario" onClick={() => setVerResumenServ(true)} disabled={cargando}>Resumen fact. en servicio</button>
@@ -1019,7 +1034,7 @@ export default function FacturasListaPage() {
       {!mostrarLista ? (
         <div style={{ textAlign: "center", color: "var(--texto-suave)", padding: "26px 10px", marginTop: 8 }}>
           <div style={{ fontSize: 14 }}>Elige una <strong>etapa</strong> o un <strong>capítulo</strong> de arriba, o usa el buscador, para ver las facturas.</div>
-          <button className="boton secundario" style={{ marginTop: 12 }} onClick={() => setVerTodo(true)}>Ver todo el listado ({facturas.length})</button>
+          <button className="boton secundario" style={{ marginTop: 12 }} onClick={() => setVerTodo(true)}>Ver todo el listado ({facturasEj.length})</button>
         </div>
       ) : (
         <>
