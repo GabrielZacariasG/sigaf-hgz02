@@ -162,6 +162,19 @@ export default function ReportesPage() {
   const [trasCache, setTrasCache] = useState(null); // folios del SCACE ya clasificados (informes de traslados)
   const [docInst, setDocInst] = useState(null);     // documento institucional de conciliación (membrete)
   const [ceArchivo, setCeArchivo] = useState(null); // reporte de solicitudes de compra emergente (R12)
+  const [rolUsr, setRolUsr] = useState(undefined);  // rol del usuario (candado de acceso); undefined = verificando
+
+  // Candado de acceso: Contabilidad (solo consulta) NO entra a Reportes, ni por URL.
+  useEffect(() => {
+    (async () => {
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        const { data: u } = await supabase.from("usuarios").select("rol").eq("auth_id", session?.user?.id).maybeSingle();
+        setRolUsr(u?.rol || null);
+      } catch { setRolUsr(null); }
+    })();
+  }, []);
+  const sinAcceso = rolUsr === "jefa_contabilidad";
 
   useEffect(() => {
     (async () => {
@@ -599,7 +612,20 @@ export default function ReportesPage() {
   }
   function exportPDF() { window.print(); }
 
-  if (cargando) return <p style={{ padding: 8 }}>Cargando datos para reportes…</p>;
+  // Candado: Contabilidad no tiene acceso a Reportes.
+  if (sinAcceso) return (
+    <div style={{ maxWidth: 560, margin: "40px auto 0" }}>
+      <div style={{ background: "var(--blanco)", border: "1px solid var(--borde)", borderRadius: 12, padding: "22px 24px" }}>
+        <h1 style={{ fontSize: 18, margin: "0 0 8px", display: "flex", alignItems: "center", gap: 8 }}><Icon name="candado" size={18} /> Acceso restringido</h1>
+        <p style={{ fontSize: 13.5, color: "var(--texto-suave)", margin: "0 0 14px" }}>
+          El módulo de Reportes es exclusivo de la Oficina de Presupuesto y el Departamento de Finanzas. Tu perfil es de consulta.
+        </p>
+        <Link href="/" style={{ color: "var(--verde)", textDecoration: "none", fontSize: 13.5 }}>← Volver al inicio</Link>
+      </div>
+    </div>
+  );
+
+  if (rolUsr === undefined || cargando) return <p style={{ padding: 8 }}>Cargando datos para reportes…</p>;
 
   if (docInst) return (
     <div>

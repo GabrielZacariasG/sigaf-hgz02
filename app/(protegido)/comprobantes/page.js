@@ -8,7 +8,7 @@
 // y SIGAF muestra: Cambios automáticos (palomeados), Por confirmar (sin palomear), Alertas, Faltan en SIGAF
 // y la BANDEJA: facturas que ya pueden ir a OOAD y las que llevan demasiados días en una etapa.
 // Nada se guarda hasta "Guardar". Solo avanza estatus (nunca retrocede) y no toca firmas.
-import { useMemo, useState } from "react";
+import { useMemo, useState, useEffect } from "react";
 import Link from "next/link";
 import * as XLSX from "xlsx";
 import { supabase } from "../../../lib/supabaseClient";
@@ -54,6 +54,19 @@ export default function ComprobantesPage() {
   const [quitarDesap, setQuitarDesap] = useState(false); // cancelar folios que CD_SMS ya no trae
   const [tab, setTab] = useState("bandeja");
   const [busca, setBusca] = useState("");
+  const [rolUsr, setRolUsr] = useState(undefined); // candado de acceso; undefined = verificando
+
+  // Candado de acceso: Contabilidad (solo consulta) NO entra a Cargar reportes, ni por URL.
+  useEffect(() => {
+    (async () => {
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        const { data: u } = await supabase.from("usuarios").select("rol").eq("auth_id", session?.user?.id).maybeSingle();
+        setRolUsr(u?.rol || null);
+      } catch { setRolUsr(null); }
+    })();
+  }, []);
+  const sinAcceso = rolUsr === "jefa_contabilidad";
 
   const procesar = async () => {
     setProcesando(true); setError(""); setOk(""); setRes(null); setMarcadas({}); setQuitarDesap(false);
@@ -312,6 +325,19 @@ export default function ComprobantesPage() {
     <button onClick={onClick} style={{ ...card, textAlign: "left", cursor: onClick ? "pointer" : "default", borderLeft: `5px solid ${color}`, minWidth: 200, flex: "1 1 200px" }}>
       <div style={{ fontSize: 24, fontWeight: 700 }}>{n}</div><div style={{ fontSize: 13 }}>{t}</div>
     </button>
+  );
+
+  // Candado: Contabilidad no tiene acceso a Cargar reportes.
+  if (sinAcceso) return (
+    <div style={{ maxWidth: 560, margin: "40px auto 0" }}>
+      <div style={{ ...card, padding: "22px 24px" }}>
+        <h1 style={{ fontSize: 18, margin: "0 0 8px", display: "flex", alignItems: "center", gap: 8 }}><Icon name="candado" size={18} /> Acceso restringido</h1>
+        <p style={{ fontSize: 13.5, color: "var(--texto-suave)", margin: "0 0 14px" }}>
+          La carga de reportes (OOAD / FINAT) es exclusiva de la Oficina de Presupuesto y el Departamento de Finanzas. Tu perfil es de consulta.
+        </p>
+        <Link href="/" style={{ color: "var(--verde)", textDecoration: "none", fontSize: 13.5 }}>← Volver al inicio</Link>
+      </div>
+    </div>
   );
 
   return (
