@@ -148,7 +148,7 @@ export default function TopNav() {
         </div>
       </div>
       {/* Nivel 2 — Navegación */}
-      <nav style={{ background: "var(--verde-oscuro)", display: "flex", alignItems: "stretch", padding: "0 10px", gap: 2, flexWrap: "wrap" }}>
+      <nav style={{ background: "var(--verde)", borderTop: "1px solid rgba(255,255,255,0.14)", display: "flex", alignItems: "stretch", padding: "0 10px", gap: 2, flexWrap: "wrap" }}>
         {menu.map((m, i) => m.items ? (
           <div key={m.label} style={{ position: "relative", display: "flex" }}>
             <button onClick={() => setAbierto(abierto === i ? null : i)} style={{ ...linkBase, ...(activo(m) ? linkAct : {}) }}>
