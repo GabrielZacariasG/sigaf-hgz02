@@ -62,7 +62,7 @@ begin
         and new.origen_migracion is null                  -- no altas/migraciones
         and coalesce(new.folio_ingreso, '') not like 'HGZ2-SS-%'  -- no subrogados
         and coalesce(btrim(new.cr_contrarecibo), '') = '' -- SIN contra-recibo
-        and coalesce(new.estatus_general, '') <> 'devuelta_proveedor'  -- no devueltas
+        and coalesce(new.estatus_general::text, '') <> 'devuelta_proveedor'  -- no devueltas (enum -> texto)
         and v_anio < v_ejercicio_pasivo                   -- servicio de ejercicio anterior
     then
         new.es_pasivo     := true;
@@ -104,7 +104,7 @@ commit;
 --     and f.origen_migracion is null
 --     and coalesce(f.folio_ingreso,'') not like 'HGZ2-SS-%'
 --     and coalesce(btrim(f.cr_contrarecibo),'') = ''
---     and coalesce(f.estatus_general,'') not in ('gasto_reflejado','devuelta_proveedor')
+--     and coalesce(f.estatus_general::text,'') not in ('gasto_reflejado','devuelta_proveedor')
 --     and coalesce(f.anulada, false) = false
 --     and coalesce(f.anio_presupuestal, 0) < 2027;
 --
@@ -115,7 +115,7 @@ commit;
 --     and f.origen_migracion is null
 --     and coalesce(f.folio_ingreso,'') not like 'HGZ2-SS-%'
 --     and coalesce(btrim(f.cr_contrarecibo),'') = ''
---     and coalesce(f.estatus_general,'') not in ('gasto_reflejado','devuelta_proveedor')
+--     and coalesce(f.estatus_general::text,'') not in ('gasto_reflejado','devuelta_proveedor')
 --     and coalesce(f.anulada, false) = false
 --     and coalesce(f.anio_presupuestal, 0) < 2027;
 -- ---------------------------------------------------------------------
