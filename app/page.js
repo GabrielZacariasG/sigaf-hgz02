@@ -7,6 +7,7 @@ import { supabase } from '../lib/supabaseClient';
 import TopNav from './components/TopNav';
 import Icon from './components/Icon';
 import { leerTodo } from '../lib/paginar';
+import { formatNombre } from '../lib/nombre';
 
 const diasEntre = (desde) =>
   Math.max(0, Math.floor((Date.now() - new Date(desde).getTime()) / 86400000));
@@ -158,7 +159,6 @@ export default function Portal() {
     auo: 'Ventanilla de facturación',
   };
   const cargo = CARGO[usuario?.rol] || '';
-  const primerNombre = (usuario?.nombre || '').trim().split(/\s+/)[0] || '';
 
   return (
     <>
@@ -166,11 +166,11 @@ export default function Portal() {
 
       <main className="contenedor">
         <h1 className="titulo">
-          {saludo}{primerNombre ? `, ${primerNombre}` : ''}
+          {saludo}
         </h1>
         <p className="subtitulo">
           {usuario?.nombre && cargo
-            ? `${usuario.nombre} · ${cargo} — HGZ No. 02`
+            ? `${formatNombre(usuario.nombre)} · ${cargo} — HGZ No. 02`
             : esAuo
               ? 'Captura tus facturas y dales seguimiento.'
               : 'Seguimiento de facturas desde su ingreso en ventanilla hasta que se refleja el gasto.'}

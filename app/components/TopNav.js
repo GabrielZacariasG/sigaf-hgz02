@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
 import { supabase } from "../../lib/supabaseClient";
 import Icon from "./Icon";
+import { formatNombre } from "../../lib/nombre";
 
 // Navegación unificada de SIGAF. Se usa igual en la home y en todas las
 // pantallas internas. Detecta el rol y muestra SOLO lo que le toca a cada
@@ -157,7 +158,7 @@ export default function TopNav() {
         </Link>
         <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
           <div style={{ textAlign: "right", lineHeight: 1.25 }}>
-            <div style={{ fontSize: 13, fontWeight: 600 }}>{nombre || "Usuario"}</div>
+            <div style={{ fontSize: 13, fontWeight: 600 }}>{formatNombre(nombre) || "Usuario"}</div>
             {cargo && <div style={{ fontSize: 10.5, opacity: 0.82 }}>{cargo}</div>}
           </div>
           <button onClick={salir} style={{ background: "transparent", color: "#fff", border: "1px solid rgba(255,255,255,0.5)", borderRadius: 8, padding: "7px 13px", fontSize: 12.5, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 6, fontFamily: "inherit" }}><Icon name="salir" size={14} />Salir</button>
