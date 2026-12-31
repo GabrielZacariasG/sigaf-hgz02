@@ -794,12 +794,6 @@ export default function NuevaFacturaPage() {
           <input type="number" step="0.01" min="0" value={importe} onChange={(e) => setImporte(e.target.value)} />
           {cajaSemaforo}
 
-          {aplicaCortePasivo && (
-            <div style={{ marginTop: 12, fontSize: 12.5, color: "#92400e", background: "#fff7ed", border: "1px solid var(--ambar)", borderRadius: 8, padding: "9px 11px" }}>
-              <Icon name="alerta" size={14} /> <strong>Corte de cierre.</strong> Esta factura es de un servicio de <strong>{anioServicio}</strong> sin pagar: queda como <strong>PASIVO {anioServicio}</strong> (adeudo), que se liquida con el presupuesto {EJERCICIO_ACTUAL}. No cuenta como devengado {EJERCICIO_ACTUAL}; conserva su periodo real.
-            </div>
-          )}
-
           <div style={{ height: 22 }} />
           <button type="button" onClick={continuar} disabled={cargandoServ} className="boton" style={{ width: "100%" }}>
             {cargandoServ ? "Cargando…" : "Continuar →"}
@@ -824,11 +818,6 @@ export default function NuevaFacturaPage() {
               <span style={{ fontSize: 12, color: "var(--texto-suave)" }}>(con IVA)</span>
             </div>
           </div>
-          {aplicaCortePasivo && (
-            <div style={{ ...card, background: "#fff7ed", border: "1px solid var(--ambar)", color: "#92400e", fontSize: 13.5 }}>
-              <Icon name="alerta" size={14} /> <strong>Corte de cierre.</strong> Al guardar, esta factura (servicio {anioServicio}) queda como <strong>PASIVO {anioServicio}</strong> (adeudo), a liquidar con el presupuesto {EJERCICIO_ACTUAL}. No cuenta como devengado {EJERCICIO_ACTUAL}; conserva su periodo real.
-            </div>
-          )}
           {cajaSemaforo}
           {foliosPend.length > 0 && <SelectorFolios folios={foliosPend} seleccion={selFolios} onCambio={setSelFolios} importeFactura={importeNum} />}
           {esTraslados && foliosTras.length > 0 && <SelectorFoliosTraslado folios={foliosTras} seleccion={selTras} onCambio={setSelTras} importeFactura={importeNum} />}
