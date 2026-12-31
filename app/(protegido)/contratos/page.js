@@ -34,7 +34,7 @@ export default function ContratosPage() {
   const [msg, setMsg] = useState("");
   const [capitulo, setCapitulo] = useState("");
   const [vista, setVista] = useState("control");
-  const [con2025, setCon2025] = useState(false);
+  const [conCerrados, setConCerrados] = useState(false);
   const [busca, setBusca] = useState("");
   const [abierto, setAbierto] = useState(null);
   const [guardando, setGuardando] = useState("");
@@ -177,13 +177,13 @@ export default function ContratosPage() {
         }
         return { c, x, dic, facturas: fPor[c.id] || [], ampliaciones: aPor[c.id] || [] };
       })
-      .filter(({ c, x }) => con2025 || (c.vigencia_fin || "9999") >= `${ANIO}-01-01` || x.pasivo > 0)
+      .filter(({ c, x }) => conCerrados || (c.vigencia_fin || "9999") >= `${ANIO}-01-01` || x.pasivo > 0)
       .filter(({ c }) => !q || [c.numero_interno, c.numero_alterno, c.concepto, c.dictamen_numero, c.proveedores?.razon_social].join(" ").toLowerCase().includes(q));
     const g = {};
     for (const it of lista) { const k = it.c.partidas?.cuenta_finat || "—"; (g[k] ||= { cuenta: k, nombre: it.c.partidas?.nombre || "", filas: [], reservas: [] }).filas.push(it); }
     for (const r of datos.reservas) { const k = r.partidas?.cuenta_finat; if (g[k] && !q) g[k].reservas.push(r); }
     return Object.values(g).sort((a, b) => a.cuenta.localeCompare(b.cuenta)).map((b) => ({ ...b, filas: b.filas.sort((p, s) => (p.c.vigencia_inicio || "").localeCompare(s.c.vigencia_inicio || "")) }));
-  }, [datos, capitulo, con2025, busca]);
+  }, [datos, capitulo, conCerrados, busca]);
 
   // ---------- Traslados de pacientes: gasto propio por mes (los contratos de la cuenta 52411011 juntos) ----------
   // Gasto del mes = facturas + devengo de viajes − apoyos a otras unidades. Para que quien manda el correo elija meses.
@@ -438,7 +438,7 @@ export default function ContratosPage() {
       </select>
       <button className={vista === "control" ? "boton" : "boton secundario"} onClick={() => setVista("control")} style={{ fontSize: 13, padding: "6px 14px" }}>Control</button>
       <button className={vista === "linea" ? "boton" : "boton secundario"} onClick={() => setVista("linea")} style={{ fontSize: 13, padding: "6px 14px" }}>Línea mensual</button>
-      <label style={{ fontSize: 13 }}><input type="checkbox" checked={con2025} onChange={(e) => setCon2025(e.target.checked)} /> incluir contratos 2025 ya cerrados</label>
+      <label style={{ fontSize: 13 }}><input type="checkbox" checked={conCerrados} onChange={(e) => setConCerrados(e.target.checked)} /> incluir contratos de ejercicios anteriores ya cerrados (sin pasivo)</label>
       <input placeholder="Buscar contrato, proveedor, dictamen…" value={busca} onChange={(e) => setBusca(e.target.value)} style={{ padding: "6px 10px", borderRadius: 8, border: "1px solid var(--borde)", minWidth: 220 }} />
       <button className="boton secundario" onClick={exportar} style={{ fontSize: 13 }}><Icon name="exportar" size={14} /> Descargar como cédula</button>
       <button className="boton" onClick={captura} title="Imagen ejecutiva de los contratos que estás viendo (filtro y búsqueda), lista para pegar en el correo de los viernes" style={{ fontSize: 13 }}><Icon name="camara" size={14} /> Captura para correo</button>

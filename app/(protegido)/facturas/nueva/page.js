@@ -796,7 +796,7 @@ export default function NuevaFacturaPage() {
 
           {aplicaCortePasivo && (
             <div style={{ marginTop: 12, fontSize: 12.5, color: "#92400e", background: "#fff7ed", border: "1px solid var(--ambar)", borderRadius: 8, padding: "9px 11px" }}>
-              <Icon name="alerta" size={14} /> <strong>Corte de cierre.</strong> A partir del {fechaCorteTxt()}, toda factura que captures se registra como <strong>PASIVO del ejercicio {EJERCICIO_PASIVO}</strong> (no cuenta al presupuesto del año en curso). El servicio conserva su periodo real.
+              <Icon name="alerta" size={14} /> <strong>Corte de cierre.</strong> Esta factura es de un servicio de <strong>{anioServicio}</strong> sin pagar: queda como <strong>PASIVO {anioServicio}</strong> (adeudo), que se liquida con el presupuesto {EJERCICIO_ACTUAL}. No cuenta como devengado {EJERCICIO_ACTUAL}; conserva su periodo real.
             </div>
           )}
 
@@ -826,7 +826,7 @@ export default function NuevaFacturaPage() {
           </div>
           {aplicaCortePasivo && (
             <div style={{ ...card, background: "#fff7ed", border: "1px solid var(--ambar)", color: "#92400e", fontSize: 13.5 }}>
-              <Icon name="alerta" size={14} /> <strong>Corte de cierre ({fechaCorteTxt()}).</strong> Al guardar, esta factura quedará como <strong>PASIVO del ejercicio {EJERCICIO_PASIVO}</strong> — no cuenta al presupuesto del año en curso. El periodo real del servicio se conserva.
+              <Icon name="alerta" size={14} /> <strong>Corte de cierre.</strong> Al guardar, esta factura (servicio {anioServicio}) queda como <strong>PASIVO {anioServicio}</strong> (adeudo), a liquidar con el presupuesto {EJERCICIO_ACTUAL}. No cuenta como devengado {EJERCICIO_ACTUAL}; conserva su periodo real.
             </div>
           )}
           {cajaSemaforo}
