@@ -405,21 +405,23 @@ export default function FacturasListaPage() {
   const FOLIO_PREVIEW = "(folio al confirmar)"; // en la vista previa; el definitivo se estampa al confirmar
   const OFI_ASUNTO = { envio_servicio: "Envío a validación del servicio", envio_pago: "Envío a trámite de pago (OOAD)", devolucion: "Devolución de factura(s) al proveedor" };
   const OFI_AREA = { envio_servicio: "Jefatura de servicio", envio_pago: "OOAD · Presupuesto, Contabilidad y Erogaciones", devolucion: "Proveedor" };
-  // Toma el folio del minutario (único y atómico) y registra el oficio en la tabla oficios.
+  // Emisión ATÓMICA: toma el folio del minutario Y registra el oficio en una sola
+  // operación (fn_emitir_oficio, migración 120). Si algo falla, se revierte TODO,
+  // incluido el folio, así nunca quedan folios huérfanos en el minutario.
   const insertarOficioUnico = async (base) => {
     const nFac = (base.factura_ids || []).length;
-    const { data, error: eMin } = await supabase.rpc("fn_minutario_tomar", {
-      p_oficina: "Departamento de Finanzas", p_destinatario: base.destinatario || "—",
+    const { data, error } = await supabase.rpc("fn_emitir_oficio", {
+      p_tipo: base.tipo,
+      p_destinatario: base.destinatario || "—",
+      p_total: base.total ?? null,
+      p_factura_ids: base.factura_ids || [],
+      p_motivo: base.motivo || null,
       p_area: OFI_AREA[base.tipo] || null,
       p_asunto: `${OFI_ASUNTO[base.tipo] || "Oficio"}${nFac ? ` · ${nFac} factura(s)` : ""}`,
-      p_origen: base.tipo, p_referencia: nFac ? `${nFac} factura(s)` : null, p_elaboro: null,
     });
-    if (eMin) throw new Error(/fn_minutario_tomar|function|does not exist/i.test(eMin.message) ? "Falta el minutario: corre las migraciones 113 y 114." : eMin.message);
+    if (error) throw new Error(/fn_emitir_oficio|function|does not exist/i.test(error.message) ? "Falta la migración de oficios/minutario: corre 113, 114 y 120 en Supabase." : error.message);
     const row = Array.isArray(data) ? data[0] : data;
-    const folio = row?.folio;
-    const { error } = await supabase.from("oficios").insert({ ...base, consecutivo: row?.folio_num ?? null, folio });
-    if (error) throw error;
-    return { folio, consecutivo: row?.folio_num ?? null };
+    return { folio: row?.folio, consecutivo: row?.consecutivo ?? row?.folio_num ?? null };
   };
   // Al FORZAR una factura a pago (el jefe confirma que ya tiene las firmas físicas),
   // se marcan las firmas (y el pedido-recepción cuando aplica) como completas en el

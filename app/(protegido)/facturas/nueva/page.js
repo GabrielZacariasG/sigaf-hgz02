@@ -12,7 +12,7 @@ import SelectorFolios from "../../../../lib/SelectorFolios";
 import SelectorFoliosTraslado from "../../../../lib/SelectorFoliosTraslado";
 import { foliosDelContrato, ligarFolios, estatusFolio } from "../../../../lib/subrogadosCarga";
 import { foliosTrasladoDelContrato, ligarFoliosTraslado, estatusFolioTraslado } from "../../../../lib/trasladosCarga";
-import { UMA_DIARIA, CORTE_PASIVO, EJERCICIO_PASIVO } from "../../../../lib/ejercicio";
+import { UMA_DIARIA, CORTE_PASIVO, EJERCICIO_PASIVO, EJERCICIO_ACTUAL } from "../../../../lib/ejercicio";
 
 const DRAFT_KEY = "sigaf_borrador_factura"; // borrador local para no perder la captura
 
@@ -194,7 +194,10 @@ export default function NuevaFacturaPage() {
   const capituloSel = contratoSel?.partidas?.capitulos || null;
   // Aviso de corte de cierre: aplica a captura de facturas, NO a subrogados.
   const esSubrogadoCap = /subrog/i.test(capituloSel?.nombre || "");
-  const aplicaCortePasivo = corteActivo() && !esSubrogadoCap;
+  // El corte solo empuja a PASIVO las facturas de un ejercicio ANTERIOR (servicio < año operativo).
+  // En 2027: una factura de servicio 2027 es devengado normal; una rezagada de 2026 sí es pasivo 2027.
+  const anioServicio = Number(((esOC ? fechaFactura : periodoInicio) || "").slice(0, 4)) || null;
+  const aplicaCortePasivo = corteActivo() && !esSubrogadoCap && anioServicio != null && anioServicio < EJERCICIO_ACTUAL;
   const cuentaSel = contratoSel?.partidas?.cuenta_finat || contratoSel?.partidas?.cuenta_prei || "";
   // Centro de costos (codificación): en Compra Emergente lo trae la clave; en el resto, la cuenta del contrato.
   const ccSel = esOC ? (claveInfo?.centro_costo || "") : (contratoSel?.partidas?.centro_costo || "");
