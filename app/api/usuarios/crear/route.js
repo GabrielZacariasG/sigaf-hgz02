@@ -22,7 +22,8 @@ export const dynamic = "force-dynamic";
 const ROLES_QUE_ADMINISTRAN = ["jefe_presupuesto", "jefa_finanzas"];
 // Roles de Presupuesto/Finanzas con acceso completo (no AUO).
 const ROLES_PRESUPUESTO = ["jefe_presupuesto", "jefa_finanzas", "tecnico_info_contable"];
-const ROLES_USUARIOS = ["auo", ...ROLES_PRESUPUESTO];
+// Roles válidos en la tabla usuarios (acceso + ventanilla + contabilidad solo consulta).
+const ROLES_USUARIOS = ["auo", "jefa_contabilidad", ...ROLES_PRESUPUESTO];
 
 function clienteServicio() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -62,7 +63,7 @@ export async function POST(req) {
   const jefatura = String(body.jefatura || "").trim();
   const cargo = String(body.cargo || "").trim();
 
-  const TIPOS = ["presupuesto", "auo", "jefe", "admin"];
+  const TIPOS = ["presupuesto", "auo", "jefe", "contabilidad", "admin"];
   if (!TIPOS.includes(tipo)) return err("Tipo de usuario inválido.");
   if (!nombre) return err("El nombre completo es obligatorio.");
   if (password.length < 8) return err("La contraseña debe tener al menos 8 caracteres.");
@@ -92,8 +93,8 @@ export async function POST(req) {
 
   // 5) Insertar el renglón de rol. Si falla, revertir la cuenta para no dejar huérfanos.
   let rErr = null;
-  if (tipo === "presupuesto" || tipo === "auo") {
-    const rolFinal = tipo === "auo" ? "auo" : rol;
+  if (tipo === "presupuesto" || tipo === "auo" || tipo === "contabilidad") {
+    const rolFinal = tipo === "auo" ? "auo" : tipo === "contabilidad" ? "jefa_contabilidad" : rol;
     if (!ROLES_USUARIOS.includes(rolFinal)) rErr = { message: "Rol inválido." };
     else ({ error: rErr } = await sb.from("usuarios").insert({ auth_id: nuevoId, nombre, rol: rolFinal, activo: true }));
   } else if (tipo === "jefe") {

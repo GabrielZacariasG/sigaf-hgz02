@@ -22,6 +22,7 @@ const TIPOS = [
   { v: "presupuesto", label: "Presupuesto / Finanzas (acceso completo)" },
   { v: "auo", label: "Ventanilla / AUO (captura y seguimiento)" },
   { v: "jefe", label: "Jefe(a) de servicio (validación y devengo)" },
+  { v: "contabilidad", label: "Contabilidad (solo consulta + minutario)" },
   { v: "admin", label: "Administrador (Subdirector — panel de dirección)" },
 ];
 
@@ -180,6 +181,11 @@ export default function UsuariosPage() {
             <label style={label}>Cargo</label>
             <input style={input} value={cargo} onChange={(e) => setCargo(e.target.value)} placeholder="Subdirector Administrativo" />
           </div>
+        )}
+        {tipo === "contabilidad" && (
+          <p style={{ fontSize: 12.5, color: "var(--texto-suave)", background: "#f4f8f6", border: "1px solid var(--borde)", borderRadius: 8, padding: "9px 12px", margin: "-4px 0 14px" }}>
+            Verá solo pantallas de <b>consulta</b> (cédula, contratos, pasivo, devengo, dictámenes, fondo fijo y seguimiento de facturas) y el <b>Minutario</b>. No captura facturas, ni edita catálogos, ni da de alta usuarios.
+          </p>
         )}
 
         <div style={campo}>

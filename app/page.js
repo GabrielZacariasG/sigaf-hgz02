@@ -137,8 +137,15 @@ export default function Portal() {
   // Rol AUO (ventanilla): panel simplificado, enfocado en capturar y dar
   // seguimiento (el captura ya está en el botón grande de arriba).
   const esAuo = usuario?.rol === 'auo';
+  // Jefa de Contabilidad: tablero de consulta (lo demás llega por el menú).
+  const esContabilidad = usuario?.rol === 'jefa_contabilidad';
   const AUO_VISIBLES = new Set(['Seguimiento', 'Oficios emitidos']);
-  const visibles = esAuo ? tarjetas.filter((t) => AUO_VISIBLES.has(t.titulo)) : tarjetas;
+  const CONTA_VISIBLES = new Set(['Seguimiento', 'Cédula de gasto', 'Contratos', 'Dictámenes']);
+  const visibles = esAuo
+    ? tarjetas.filter((t) => AUO_VISIBLES.has(t.titulo))
+    : esContabilidad
+      ? tarjetas.filter((t) => CONTA_VISIBLES.has(t.titulo))
+      : tarjetas;
   // Saludo de bienvenida según la hora (sin el nombre de la cuenta).
   const hora = new Date().getHours();
   const saludo = hora < 12 ? 'Buenos días' : hora < 19 ? 'Buenas tardes' : 'Buenas noches';
@@ -146,6 +153,8 @@ export default function Portal() {
   const CARGO = {
     jefa_finanzas: 'Jefa del Departamento de Finanzas',
     jefe_presupuesto: 'Jefe de la Oficina de Presupuesto',
+    tecnico_info_contable: 'Técnico en Información Contable',
+    jefa_contabilidad: 'Jefa de la Oficina de Contabilidad',
     auo: 'Ventanilla de facturación',
   };
   const cargo = CARGO[usuario?.rol] || '';
@@ -181,7 +190,7 @@ export default function Portal() {
           </Link>
         )}
 
-        {!esAuo && (
+        {!esAuo && !esContabilidad && (
           <Link
             href="/avisos"
             style={{

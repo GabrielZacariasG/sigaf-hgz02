@@ -14,6 +14,7 @@ const CARGO = {
   jefa_finanzas: "Jefa del Departamento de Finanzas",
   jefe_presupuesto: "Jefe de la Oficina de Presupuesto",
   tecnico_info_contable: "Técnico en Información Contable",
+  jefa_contabilidad: "Jefa de la Oficina de Contabilidad",
   auo: "Ventanilla de facturación",
 };
 
@@ -33,6 +34,21 @@ function menuPara(perfil, jefatura) {
       { label: "Seguimiento", href: "/facturas", desc: "Dónde va cada factura" },
     ] },
     { label: "Oficios", href: "/oficios", icon: "oficios" },
+  ];
+  // Jefa de la Oficina de Contabilidad: solo consulta (menú recortado) + Minutario,
+  // que sí usa para tomar folios. No ve captura, validación, catálogos, reportes ni usuarios.
+  if (perfil === "contabilidad") return [
+    { label: "Inicio", href: "/", icon: "inicio" },
+    { label: "Presupuesto", icon: "presupuesto", items: [
+      { label: "Cédula de gasto", href: "/cedula", desc: "Avance presupuestal (solo consulta)" },
+      { label: "Contratos", href: "/contratos", desc: "Cédula de contratos y saldos" },
+      { label: "Pasivo", href: "/pasivo", desc: "Corte de pasivo / adeudos" },
+      { label: "Devengo de víveres", href: "/devengo", desc: "Consulta del devengo semanal" },
+      { label: "Dictámenes", href: "/dictamenes", desc: "Suficiencia FINAT (IMKK036)" },
+      { label: "Fondo fijo", href: "/fondo-fijo", desc: "Pliegos, reembolsos y resumen (consulta)" },
+    ] },
+    { label: "Seguimiento", href: "/facturas", icon: "facturas" },
+    { label: "Minutario", href: "/minutario", icon: "minutario" },
   ];
   // Presupuesto / Finanzas (completo)
   return [
@@ -94,7 +110,7 @@ export default function TopNav() {
         const { data: u } = await supabase.from("usuarios").select("nombre, rol")
           .eq("auth_id", session?.user?.id).maybeSingle();
         setRolExacto(u?.rol || null);
-        setPerfil(u?.rol === "auo" ? "auo" : "full");
+        setPerfil(u?.rol === "auo" ? "auo" : u?.rol === "jefa_contabilidad" ? "contabilidad" : "full");
         setNombre(u?.nombre || session?.user?.email || "Usuario");
         setCargo(CARGO[u?.rol] || "");
       } catch { setPerfil("full"); }
