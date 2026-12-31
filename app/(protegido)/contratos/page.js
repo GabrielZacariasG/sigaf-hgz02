@@ -12,6 +12,12 @@ import * as XLSX from "xlsx";
 import { supabase } from "../../../lib/supabaseClient";
 import { leerTodo } from "../../../lib/paginar";
 import { calcularContrato, calcularDictamen, sumar, ANIO, apoyosPorDictamen } from "../../../lib/contratos";
+import { EJERCICIOS } from "../../../lib/ejercicio";
+
+// ¿El contrato estuvo vigente durante ese año? (su vigencia toca el año)
+const vigenteEnAnio = (c, anio) =>
+  Number(String(c.vigencia_inicio || "9999").slice(0, 4)) <= anio &&
+  Number(String(c.vigencia_fin || "0").slice(0, 4)) >= anio;
 import { formatCR } from "../../../lib/formatoCR";
 import { dictamenDe } from "../../../lib/avisos";
 import { saldoAlDia } from "../../../lib/dictamenVivo";
@@ -34,7 +40,7 @@ export default function ContratosPage() {
   const [msg, setMsg] = useState("");
   const [capitulo, setCapitulo] = useState("");
   const [vista, setVista] = useState("control");
-  const [conCerrados, setConCerrados] = useState(false);
+  const [ejercicioC, setEjercicioC] = useState(ANIO); // ejercicio a ver; "todos" = sin filtro de año
   const [busca, setBusca] = useState("");
   const [abierto, setAbierto] = useState(null);
   const [guardando, setGuardando] = useState("");
@@ -177,13 +183,15 @@ export default function ContratosPage() {
         }
         return { c, x, dic, facturas: fPor[c.id] || [], ampliaciones: aPor[c.id] || [] };
       })
-      .filter(({ c, x }) => conCerrados || (c.vigencia_fin || "9999") >= `${ANIO}-01-01` || x.pasivo > 0)
+      .filter(({ c, x }) => ejercicioC === "todos"
+        || vigenteEnAnio(c, ejercicioC)
+        || (ejercicioC === ANIO && x.pasivo > 0 && Number(String(c.vigencia_fin || "0").slice(0, 4)) >= ANIO - 1))
       .filter(({ c }) => !q || [c.numero_interno, c.numero_alterno, c.concepto, c.dictamen_numero, c.proveedores?.razon_social].join(" ").toLowerCase().includes(q));
     const g = {};
     for (const it of lista) { const k = it.c.partidas?.cuenta_finat || "—"; (g[k] ||= { cuenta: k, nombre: it.c.partidas?.nombre || "", filas: [], reservas: [] }).filas.push(it); }
     for (const r of datos.reservas) { const k = r.partidas?.cuenta_finat; if (g[k] && !q) g[k].reservas.push(r); }
     return Object.values(g).sort((a, b) => a.cuenta.localeCompare(b.cuenta)).map((b) => ({ ...b, filas: b.filas.sort((p, s) => (p.c.vigencia_inicio || "").localeCompare(s.c.vigencia_inicio || "")) }));
-  }, [datos, capitulo, conCerrados, busca]);
+  }, [datos, capitulo, ejercicioC, busca]);
 
   // ---------- Traslados de pacientes: gasto propio por mes (los contratos de la cuenta 52411011 juntos) ----------
   // Gasto del mes = facturas + devengo de viajes − apoyos a otras unidades. Para que quien manda el correo elija meses.
@@ -438,7 +446,12 @@ export default function ContratosPage() {
       </select>
       <button className={vista === "control" ? "boton" : "boton secundario"} onClick={() => setVista("control")} style={{ fontSize: 13, padding: "6px 14px" }}>Control</button>
       <button className={vista === "linea" ? "boton" : "boton secundario"} onClick={() => setVista("linea")} style={{ fontSize: 13, padding: "6px 14px" }}>Línea mensual</button>
-      <label style={{ fontSize: 13 }}><input type="checkbox" checked={conCerrados} onChange={(e) => setConCerrados(e.target.checked)} /> incluir contratos de ejercicios anteriores ya cerrados (sin pasivo)</label>
+      <select value={ejercicioC} onChange={(e) => { setEjercicioC(e.target.value === "todos" ? "todos" : Number(e.target.value)); setAbierto(null); }}
+        title="Ejercicio a ver (contratos vigentes en ese año; en el actual también el pasivo)"
+        style={{ padding: "6px 10px", borderRadius: 8, border: "1px solid var(--verde)", fontSize: 13, fontWeight: 700, color: "var(--verde)", background: "var(--blanco)" }}>
+        {EJERCICIOS.map((a) => <option key={a} value={a}>Ejercicio {a}</option>)}
+        <option value="todos">Todos los años</option>
+      </select>
       <input placeholder="Buscar contrato, proveedor, dictamen…" value={busca} onChange={(e) => setBusca(e.target.value)} style={{ padding: "6px 10px", borderRadius: 8, border: "1px solid var(--borde)", minWidth: 220 }} />
       <button className="boton secundario" onClick={exportar} style={{ fontSize: 13 }}><Icon name="exportar" size={14} /> Descargar como cédula</button>
       <button className="boton" onClick={captura} title="Imagen ejecutiva de los contratos que estás viendo (filtro y búsqueda), lista para pegar en el correo de los viernes" style={{ fontSize: 13 }}><Icon name="camara" size={14} /> Captura para correo</button>
@@ -449,7 +462,7 @@ export default function ContratosPage() {
     <div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 10, marginBottom: 10 }}>
         <div>
-          <h1 style={{ fontSize: 22, margin: 0 }}>Contratos {ANIO}</h1>
+          <h1 style={{ fontSize: 22, margin: 0 }}>Contratos {ejercicioC === "todos" ? "(todos los años)" : ejercicioC}</h1>
           <div style={{ fontSize: 13, color: "var(--texto-suave)" }}>Control por contrato como en la cédula · gasto, pagos y pasivo desde las facturas de SIGAF · presupuesto de la dispo del {fechaTxt(datos.fechaDispo)}</div>
         </div>
         {filtros}
@@ -469,12 +482,8 @@ export default function ContratosPage() {
                   <Fragment key={b.cuenta}>
                     <tr><td style={{ ...td, ...fija(0, "#e5efe9"), fontWeight: 800 }}>{b.cuenta}</td><td style={{ ...td, ...fija(1, "#e5efe9"), fontWeight: 800 }} title={b.nombre}>{b.nombre}</td><td colSpan={ENC.length - 2} style={{ ...td, background: "#e5efe9" }} /></tr>
                     {b.filas.map(filaContrato)}
-                    {b.reservas.map((r) => (
-                      <tr key={r.id} style={{ color: "var(--texto-suave)", fontStyle: "italic" }}>
-                        <td style={{ ...td, ...fija(0) }} title={r.concepto}>{r.concepto}</td><td style={{ ...td, ...fija(1) }}>{r.estatus.toUpperCase()}</td>
-                        <td colSpan={7} style={td}>Sin contrato: aparta presupuesto</td><td style={tdN}>{money(r.importe)}</td><td style={td} /><td style={tdN}>{money(r.importe)}</td><td colSpan={ENC.length - 12} style={td} />
-                      </tr>
-                    ))}
+                    {/* Las reservas ("aparta presupuesto") ya no se listan por fila (ruido visual);
+                        siguen contando en el enlace/diferencia del TOTAL (presupuesto apartado). */}
                     <tr style={tot}><td style={{ ...td, ...fija(0, "var(--verde-claro)") }} /><td style={{ ...td, ...fija(1, "var(--verde-claro)") }}>TOTAL</td><td colSpan={6} style={td} />
                       <td style={tdN}>{money(t.maxC)}</td><td style={tdN}>{money(t.baseU + res)}</td><td style={tdN}>{money(t.amp)}</td><td style={tdN}>{money(t.enlace + res)}</td><td style={tdN}>{money(t.pagos)}</td><td style={tdN}>{money(t.facturado)}</td>
                       <td style={tdN}>{money(t.devengo)}</td><td style={tdN}>{money(t.facDev)}</td><td style={tdN}>{money(t.saldo)}</td><td style={{ ...tdN, color: colorAvance(t.avance) }}>{pctTxt(t.avance)}</td>
