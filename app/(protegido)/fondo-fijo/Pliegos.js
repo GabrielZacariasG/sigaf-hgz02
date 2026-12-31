@@ -11,6 +11,7 @@ import { Mensaje, chico, dos, et, fCorta, iconoBtn, inp, miniBtn, pestana, pill,
 import DetalleGasto from "./DetalleGasto";
 import ReciboPliego from "../../../lib/ReciboPliego";
 import OficioDevolucionPliego from "../../../lib/OficioDevolucionPliego";
+import Icon from "../../components/Icon";
 
 // Folio del oficio de devolución (JF). Por ahora se teclea el número; más adelante
 // lo asignará el Minutario. Las partes fijas del folio van prellenadas.
@@ -258,7 +259,7 @@ export default function Pliegos({ gastos, precarga, comisionados, reembolsos = [
                       <span style={pill("#dcfce7", "#15803d")}>Pagado</span>
                       <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
                         <input type="date" value={g.fecha_pago} onChange={(e) => marcarPago(g, e.target.value)} style={{ ...inp, padding: "3px 6px", fontSize: 12, width: 118 }} title="Fecha de pago (editable)" />
-                        <button className="boton secundario" style={{ ...iconoBtn, color: "var(--rojo)" }} onClick={() => marcarPago(g, null)} title="Quitar pago">✕</button>
+                        <button className="boton secundario" style={{ ...iconoBtn, color: "var(--rojo)" }} onClick={() => marcarPago(g, null)} title="Quitar pago"><Icon name="equis" size={14} /></button>
                       </div>
                     </div>
                   ) : (
@@ -273,10 +274,10 @@ export default function Pliegos({ gastos, precarga, comisionados, reembolsos = [
                 </td>
                 <td style={{ ...tdm, whiteSpace: "nowrap" }}>
                   <div style={{ display: "flex", gap: 4, justifyContent: "flex-end" }}>
-                    {g.fecha_pago && <button className="boton secundario" style={miniBtn} onClick={() => setReciboDe(g)}>🧾 Recibo</button>}
+                    {g.fecha_pago && <button className="boton secundario" style={miniBtn} onClick={() => setReciboDe(g)}><Icon name="recibo" size={14} /> Recibo</button>}
                     <button className="boton secundario" style={miniBtn} onClick={() => setVerDetalle(g)}>Ver</button>
                     {!g.reembolso_id && <button className="boton secundario" style={{ ...miniBtn, borderColor: "var(--ambar)", color: "#92400e" }} onClick={() => abrirDevolver(g)} title="Devolver el pliego a Servicios Generales (genera oficio)">↩ Devolver</button>}
-                    {!g.reembolso_id && <><button className="boton secundario" style={iconoBtn} onClick={() => editar(g)} title="Editar">✎</button><button className="boton secundario" style={{ ...iconoBtn, color: "var(--rojo)" }} onClick={() => anular(g)} title="Anular">🗑</button></>}
+                    {!g.reembolso_id && <><button className="boton secundario" style={iconoBtn} onClick={() => editar(g)} title="Editar"><Icon name="editar" size={14} /></button><button className="boton secundario" style={{ ...iconoBtn, color: "var(--rojo)" }} onClick={() => anular(g)} title="Anular"><Icon name="basura" size={14} /></button></>}
                   </div>
                 </td>
               </tr>
@@ -301,7 +302,7 @@ export default function Pliegos({ gastos, precarga, comisionados, reembolsos = [
                   <td style={{ ...tdm, fontSize: 12, maxWidth: 320, whiteSpace: "pre-wrap" }}>{g.devolucion_incidencias || "—"}</td>
                   <td style={{ ...tdm, whiteSpace: "nowrap" }}>
                     <div style={{ display: "flex", gap: 4, justifyContent: "flex-end" }}>
-                      <button className="boton secundario" style={miniBtn} onClick={() => setOficioDev(g)}>📄 Oficio</button>
+                      <button className="boton secundario" style={miniBtn} onClick={() => setOficioDev(g)}><Icon name="documento" size={14} /> Oficio</button>
                       <button className="boton secundario" style={{ ...miniBtn, borderColor: "var(--verde)", color: "var(--verde-oscuro)" }} onClick={() => reingresar(g)}>↩ Reingresar</button>
                     </div>
                   </td>
@@ -406,7 +407,7 @@ export default function Pliegos({ gastos, precarga, comisionados, reembolsos = [
                 </span>
               </div>
               <button className="boton secundario" onClick={() => setReciboDe(null)}>← Cerrar</button>
-              <button className="boton" onClick={() => window.print()}>🖨️ Imprimir / Guardar PDF</button>
+              <button className="boton" onClick={() => window.print()}><Icon name="imprimir" size={14} /> Imprimir / Guardar PDF</button>
             </div>
             <ReciboPliego pliego={reciboDe} />
           </div>
@@ -439,7 +440,7 @@ export default function Pliegos({ gastos, precarga, comisionados, reembolsos = [
                 <span style={{ fontSize: 14, fontWeight: 700, color: "var(--texto)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{oficioDev.folio} · {oficioDev.persona}</span>
               </div>
               <button className="boton secundario" onClick={() => setOficioDev(null)}>← Cerrar</button>
-              <button className="boton" onClick={() => window.print()}>🖨️ Imprimir / Guardar PDF</button>
+              <button className="boton" onClick={() => window.print()}><Icon name="imprimir" size={14} /> Imprimir / Guardar PDF</button>
             </div>
             <div className="oficio-hoja"><OficioDevolucionPliego pliego={oficioDev} jefe={jefeSG} /></div>
           </div>

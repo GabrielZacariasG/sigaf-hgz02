@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { supabase } from '../lib/supabaseClient';
 import TopNav from './components/TopNav';
+import Icon from './components/Icon';
 import { leerTodo } from '../lib/paginar';
 
 const diasEntre = (desde) =>
@@ -116,20 +117,20 @@ export default function Portal() {
 
   const tarjetas = [
     // ---- Facturas ----
-    { grupo: 'Facturas', icon: '📋', titulo: 'Seguimiento', desc: 'Estatus general + circuitos de firmas y pedido-recepción, con alertas de estancamiento.', cifra: c.estancadas, etiqueta: `estancada(s) · ${c.activas} en seguimiento`, alerta: true, ruta: '/facturas' },
-    { grupo: 'Facturas', icon: '＋', titulo: 'Capturar factura', desc: 'Ingreso de las facturas recibidas del proveedor.', cifra: c.facturas, etiqueta: 'facturas capturadas', ruta: '/facturas/nueva' },
-    { grupo: 'Facturas', icon: '✔️', titulo: 'Validación del servicio', desc: 'El jefe valida las facturas que se le enviaron y genera el oficio de cumplimiento/incumplimiento.', cifra: '→', etiqueta: 'bandeja de jefes', ruta: '/validacion' },
-    { grupo: 'Facturas', icon: '📨', titulo: 'Oficios emitidos', desc: 'Envío a pago, devolución y validación. Busca por folio.', cifra: '🔎', etiqueta: 'buscar por folio', ruta: '/oficios' },
+    { grupo: 'Facturas', icon: 'facturas', titulo: 'Seguimiento', desc: 'Estatus general + circuitos de firmas y pedido-recepción, con alertas de estancamiento.', cifra: c.estancadas, etiqueta: `estancada(s) · ${c.activas} en seguimiento`, alerta: true, ruta: '/facturas' },
+    { grupo: 'Facturas', icon: 'mas', titulo: 'Capturar factura', desc: 'Ingreso de las facturas recibidas del proveedor.', cifra: c.facturas, etiqueta: 'facturas capturadas', ruta: '/facturas/nueva' },
+    { grupo: 'Facturas', icon: 'validacion', titulo: 'Validación del servicio', desc: 'El jefe valida las facturas que se le enviaron y genera el oficio de cumplimiento/incumplimiento.', cifra: '—', etiqueta: 'bandeja de jefes', ruta: '/validacion' },
+    { grupo: 'Facturas', icon: 'oficios', titulo: 'Oficios emitidos', desc: 'Envío a pago, devolución y validación. Busca por folio.', cifra: '—', etiqueta: 'buscar por folio', ruta: '/oficios' },
     // ---- Presupuesto ----
-    { grupo: 'Presupuesto', icon: '📑', titulo: 'Cédula de gasto', desc: 'Avance presupuestal por cuenta (presupuesto, gasto, pasivo, disponible) — la cédula que ya usan.', cifra: c.cuentas, etiqueta: 'cuenta(s) con datos', ruta: '/cedula' },
-    { grupo: 'Presupuesto', icon: '📁', titulo: 'Contratos', desc: 'Cédula de contratos: gasto, pagos, pasivo y apoyos por contrato.', cifra: c.contratos, etiqueta: 'contratos', ruta: '/contratos' },
-    { grupo: 'Presupuesto', icon: '🩺', titulo: 'Folios de subrogados', desc: 'Resumen por contrato: folios facturados, en devengo y cancelados. Entra a un contrato para ver su detalle.', cifra: '🔎', etiqueta: 'devengo y facturados', ruta: '/subrogados' },
-    { grupo: 'Presupuesto', icon: '🧾', titulo: 'Dictámenes', desc: 'Suficiencia FINAT (IMKK036) por contrato y mes.', cifra: '📋', etiqueta: 'suficiencia', ruta: '/dictamenes' },
+    { grupo: 'Presupuesto', icon: 'presupuesto', titulo: 'Cédula de gasto', desc: 'Avance presupuestal por cuenta (presupuesto, gasto, pasivo, disponible) — la cédula que ya usan.', cifra: c.cuentas, etiqueta: 'cuenta(s) con datos', ruta: '/cedula' },
+    { grupo: 'Presupuesto', icon: 'carpeta', titulo: 'Contratos', desc: 'Cédula de contratos: gasto, pagos, pasivo y apoyos por contrato.', cifra: c.contratos, etiqueta: 'contratos', ruta: '/contratos' },
+    { grupo: 'Presupuesto', icon: 'salud', titulo: 'Folios de subrogados', desc: 'Resumen por contrato: folios facturados, en devengo y cancelados. Entra a un contrato para ver su detalle.', cifra: '—', etiqueta: 'devengo y facturados', ruta: '/subrogados' },
+    { grupo: 'Presupuesto', icon: 'recibo', titulo: 'Dictámenes', desc: 'Suficiencia FINAT (IMKK036) por contrato y mes.', cifra: '—', etiqueta: 'suficiencia', ruta: '/dictamenes' },
     // ---- Catálogos y reportes ----
-    { grupo: 'Catálogos y reportes', icon: '📚', titulo: 'Catálogos', desc: 'Contratos, precios, proveedores, cuentas y jefaturas — editable.', cifra: '✎', etiqueta: 'editar', ruta: '/catalogos' },
-    { grupo: 'Catálogos y reportes', icon: '📥', titulo: 'Cargar reportes', desc: 'Importa OOAD / FINAT (incluida la disponibilidad) para conciliar y reflejar el gasto.', cifra: '↑', etiqueta: 'OOAD · FINAT', ruta: '/comprobantes' },
-    { grupo: 'Catálogos y reportes', icon: '📈', titulo: 'Exportar reportes', desc: 'Consultas financieras: facturas, vigencias… en Excel o PDF.', cifra: '📊', etiqueta: 'exportables', ruta: '/reportes' },
-    { grupo: 'Catálogos y reportes', icon: '🏛', titulo: 'Panel de dirección', desc: 'Estado de la facturación por etapa y capítulo (solo consulta).', cifra: '📋', etiqueta: 'dirección', ruta: '/admin' },
+    { grupo: 'Catálogos y reportes', icon: 'catalogos', titulo: 'Catálogos', desc: 'Contratos, precios, proveedores, cuentas y jefaturas — editable.', cifra: '—', etiqueta: 'editar', ruta: '/catalogos' },
+    { grupo: 'Catálogos y reportes', icon: 'subir', titulo: 'Cargar reportes', desc: 'Importa OOAD / FINAT (incluida la disponibilidad) para conciliar y reflejar el gasto.', cifra: '—', etiqueta: 'OOAD · FINAT', ruta: '/comprobantes' },
+    { grupo: 'Catálogos y reportes', icon: 'reportes', titulo: 'Exportar reportes', desc: 'Consultas financieras: facturas, vigencias… en Excel o PDF.', cifra: '—', etiqueta: 'exportables', ruta: '/reportes' },
+    { grupo: 'Catálogos y reportes', icon: 'institucion', titulo: 'Panel de dirección', desc: 'Estado de la facturación por etapa y capítulo (solo consulta).', cifra: '—', etiqueta: 'dirección', ruta: '/admin' },
   ];
   const GRUPOS = ['Facturas', 'Presupuesto', 'Catálogos y reportes'];
 
@@ -156,7 +157,7 @@ export default function Portal() {
 
       <main className="contenedor">
         <h1 className="titulo">
-          {saludo}{primerNombre ? `, ${primerNombre}` : ''} 👋
+          {saludo}{primerNombre ? `, ${primerNombre}` : ''}
         </h1>
         <p className="subtitulo">
           {usuario?.nombre && cargo
@@ -176,7 +177,7 @@ export default function Portal() {
               margin: '4px 0 22px',
             }}
           >
-            ＋ Capturar nueva factura
+            <Icon name="mas" size={18} /> Capturar nueva factura
           </Link>
         )}
 
@@ -189,12 +190,12 @@ export default function Portal() {
               borderRadius: 12, padding: '16px 20px', margin: '0 0 22px',
             }}
           >
-            <div style={{ width: 44, height: 44, borderRadius: 12, background: '#e5f3ea', color: 'var(--verde)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22, flexShrink: 0 }}>🗂️</div>
+            <div style={{ width: 44, height: 44, borderRadius: 12, background: '#e5f3ea', color: 'var(--verde)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><Icon name="carpeta" size={22} /></div>
             <div style={{ flex: 1 }}>
               <div style={{ fontSize: 16, fontWeight: 700 }}>Entrar a la bandeja de avisos</div>
               <div style={{ fontSize: 13, color: 'var(--texto-suave)' }}>Tablero del día: capturas, disponible, alertas de presupuesto y todo lo que hay que atender.</div>
             </div>
-            <div style={{ fontSize: 22, color: 'var(--verde)' }}>→</div>
+            <div style={{ color: 'var(--verde)', display: 'flex' }}><Icon name="avanzar" size={22} /></div>
           </Link>
         )}
 
@@ -209,7 +210,7 @@ export default function Portal() {
             <div className="rejilla">
               {arr.map((t) => (
                 <Link key={t.titulo} href={t.ruta} className="tarjeta" style={{ textDecoration: 'none', color: 'inherit' }}>
-                  <div style={{ width: 40, height: 40, borderRadius: 11, background: '#e5f3ea', color: 'var(--verde)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 19, marginBottom: 10 }}>{t.icon}</div>
+                  <div style={{ width: 40, height: 40, borderRadius: 11, background: '#e5f3ea', color: 'var(--verde)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 10 }}><Icon name={t.icon} size={21} /></div>
                   <h3>{t.titulo}</h3>
                   <p>{t.desc}</p>
                   <div className={t.alerta && t.cifra > 0 ? 'cifra alerta' : 'cifra'}>{t.cifra}</div>

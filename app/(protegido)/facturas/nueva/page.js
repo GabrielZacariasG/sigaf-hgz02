@@ -7,6 +7,7 @@ import { supabase } from "../../../../lib/supabaseClient";
 import { insertarFacturaConFolio } from "../../../../lib/folios";
 import { cargarContrato, semaforoDe, ID_NUEVA } from "../../../../lib/avisos";
 import SemaforoDictamen from "../../../../lib/SemaforoDictamen";
+import Icon from "../../../components/Icon";
 import SelectorFolios from "../../../../lib/SelectorFolios";
 import SelectorFoliosTraslado from "../../../../lib/SelectorFoliosTraslado";
 import { foliosDelContrato, ligarFolios, estatusFolio } from "../../../../lib/subrogadosCarga";
@@ -572,14 +573,14 @@ export default function NuevaFacturaPage() {
     return (
       <div style={{ maxWidth: 560, margin: "0 auto" }}>
         <div style={{ background: "var(--verde-claro)", color: "var(--verde-oscuro)", border: "1px solid var(--verde-oscuro)", borderRadius: 12, padding: 24, textAlign: "center" }}>
-          <div style={{ fontSize: 34 }}>✓</div>
+          <div style={{ fontSize: 34, display: "flex", justifyContent: "center" }}><Icon name="check" size={34} /></div>
           <h1 style={{ fontSize: 20, margin: "6px 0 2px" }}>Factura guardada y validada</h1>
           <p style={{ fontSize: 14, margin: "10px 0 4px" }}>Se ha asignado el folio de ingreso:</p>
           <div style={{ fontSize: 24, fontWeight: 800, letterSpacing: 0.5 }}>{exito.folio}</div>
         </div>
         {exito.es_pasivo && (
           <div style={{ marginTop: 12, background: "#fff7ed", border: "1px solid var(--ambar)", color: "#92400e", borderRadius: 10, padding: "12px 14px", fontSize: 13.5, textAlign: "center" }}>
-            🔒 Registrada como <strong>PASIVO del ejercicio {exito.anio_asignado}</strong> por el corte de cierre del {fechaCorteTxt()}. No cuenta al presupuesto del año en curso; conserva el periodo real del servicio.
+            <Icon name="candado" size={14} /> Registrada como <strong>PASIVO del ejercicio {exito.anio_asignado}</strong> por el corte de cierre del {fechaCorteTxt()}. No cuenta al presupuesto del año en curso; conserva el periodo real del servicio.
           </div>
         )}
         <div style={{ display: "flex", gap: 10, marginTop: 16, justifyContent: "center", flexWrap: "wrap" }}>
@@ -605,7 +606,7 @@ export default function NuevaFacturaPage() {
 
       {borradorAviso && (
         <div style={{ background: "var(--verde-claro)", color: "var(--verde-oscuro)", border: "1px solid var(--verde-oscuro)", borderRadius: 8, padding: "8px 12px", fontSize: 13, margin: "6px 0 10px", display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-          <span>💾 Se restauró un <strong>borrador</strong> de una captura sin terminar. Revisa los datos y continúa.</span>
+          <span><Icon name="guardar" size={14} /> Se restauró un <strong>borrador</strong> de una captura sin terminar. Revisa los datos y continúa.</span>
           <button type="button" onClick={capturarOtra} style={{ marginLeft: "auto", background: "none", border: "1px solid var(--verde-oscuro)", color: "var(--verde-oscuro)", borderRadius: 6, padding: "3px 10px", cursor: "pointer", fontSize: 12 }}>Descartar borrador</button>
         </div>
       )}
@@ -722,7 +723,7 @@ export default function NuevaFacturaPage() {
                 onBlur={revisarOcDup}
                 placeholder="Ej. OC-2026-0123"
                 style={ocDup ? { borderColor: "var(--rojo)" } : undefined} />
-              {ocDup && <div style={{ fontSize: 12, color: "var(--rojo)", marginTop: 4 }}>🔒 Esta OC ya fue capturada en la factura <strong>{ocDup}</strong>. No se puede duplicar.</div>}
+              {ocDup && <div style={{ fontSize: 12, color: "var(--rojo)", marginTop: 4 }}><Icon name="candado" size={13} /> Esta OC ya fue capturada en la factura <strong>{ocDup}</strong>. No se puede duplicar.</div>}
             </>
           ) : (
             <>
@@ -753,7 +754,7 @@ export default function NuevaFacturaPage() {
                 placeholder={contratoSel ? "Esta cuenta no tiene centro de costos — captúralo en Catálogos → Cuentas" : "Se completa al elegir el contrato"} />
               {contratoSel && !ccSel && (
                 <div style={{ fontSize: 12, color: "var(--ambar)", marginTop: 4 }}>
-                  ⚠️ Esta cuenta aún no tiene centro de costos. Puedes capturar la factura, pero conviene darlo de alta en <strong>Catálogos → Cuentas</strong>.
+                  <Icon name="alerta" size={14} /> Esta cuenta aún no tiene centro de costos. Puedes capturar la factura, pero conviene darlo de alta en <strong>Catálogos → Cuentas</strong>.
                 </div>
               )}
             </>
@@ -765,7 +766,7 @@ export default function NuevaFacturaPage() {
             onChange={(e) => { setFolioProveedor(e.target.value); if (folioDup) setFolioDup(""); }}
             onBlur={revisarFolioDup}
             style={folioDup ? { borderColor: "var(--rojo)" } : undefined} />
-          {folioDup && <div style={{ fontSize: 12, color: "var(--rojo)", marginTop: 4 }}>🔒 Este folio de proveedor ya fue capturado en la factura <strong>{folioDup}</strong>. No se puede duplicar.</div>}
+          {folioDup && <div style={{ fontSize: 12, color: "var(--rojo)", marginTop: 4 }}><Icon name="candado" size={13} /> Este folio de proveedor ya fue capturado en la factura <strong>{folioDup}</strong>. No se puede duplicar.</div>}
 
           {/* Fecha de la factura (todos los capítulos) */}
           <label style={etiqueta}>Fecha de la factura</label>
@@ -792,7 +793,7 @@ export default function NuevaFacturaPage() {
 
           {aplicaCortePasivo && (
             <div style={{ marginTop: 12, fontSize: 12.5, color: "#92400e", background: "#fff7ed", border: "1px solid var(--ambar)", borderRadius: 8, padding: "9px 11px" }}>
-              ⚠️ <strong>Corte de cierre.</strong> A partir del {fechaCorteTxt()}, toda factura que captures se registra como <strong>PASIVO del ejercicio {EJERCICIO_PASIVO}</strong> (no cuenta al presupuesto del año en curso). El servicio conserva su periodo real.
+              <Icon name="alerta" size={14} /> <strong>Corte de cierre.</strong> A partir del {fechaCorteTxt()}, toda factura que captures se registra como <strong>PASIVO del ejercicio {EJERCICIO_PASIVO}</strong> (no cuenta al presupuesto del año en curso). El servicio conserva su periodo real.
             </div>
           )}
 
@@ -822,7 +823,7 @@ export default function NuevaFacturaPage() {
           </div>
           {aplicaCortePasivo && (
             <div style={{ ...card, background: "#fff7ed", border: "1px solid var(--ambar)", color: "#92400e", fontSize: 13.5 }}>
-              ⚠️ <strong>Corte de cierre ({fechaCorteTxt()}).</strong> Al guardar, esta factura quedará como <strong>PASIVO del ejercicio {EJERCICIO_PASIVO}</strong> — no cuenta al presupuesto del año en curso. El periodo real del servicio se conserva.
+              <Icon name="alerta" size={14} /> <strong>Corte de cierre ({fechaCorteTxt()}).</strong> Al guardar, esta factura quedará como <strong>PASIVO del ejercicio {EJERCICIO_PASIVO}</strong> — no cuenta al presupuesto del año en curso. El periodo real del servicio se conserva.
             </div>
           )}
           {cajaSemaforo}
@@ -848,7 +849,7 @@ export default function NuevaFacturaPage() {
             </div>
             {esOC && (parseFloat(subtotal) || 0) >= TOPE_EMERGENTE && (
               <div style={{ marginTop: 10, background: "var(--rojo-claro, #fde8e8)", color: "var(--rojo, #b42318)", border: "1px solid var(--rojo, #b42318)", borderRadius: 8, padding: "8px 12px", fontSize: 13, fontWeight: 600 }}>
-                🔒 Esta compra NO puede registrarse como Compra Emergente: el subtotal (antes de IVA) es {money(parseFloat(subtotal) || 0)} y el tope es {money(TOPE_EMERGENTE)} (debe ser inferior a 300 UMA = 300 × {money(UMA_DIARIA)}).
+                <Icon name="candado" size={14} /> Esta compra NO puede registrarse como Compra Emergente: el subtotal (antes de IVA) es {money(parseFloat(subtotal) || 0)} y el tope es {money(TOPE_EMERGENTE)} (debe ser inferior a 300 UMA = 300 × {money(UMA_DIARIA)}).
               </div>
             )}
 
@@ -881,8 +882,8 @@ export default function NuevaFacturaPage() {
               {calc.sub <= 0
                 ? "Captura el subtotal (y el IVA) para validar."
                 : calc.ok
-                  ? `✓ Cuadra: subtotal + IVA = ${money(calc.total)} (diferencia ${money(calc.diferencia)}).`
-                  : `✗ No cuadra por ${money(calc.diferencia)}. Si es redondeo del CFDI, usa "Ajustar al total".`}
+                  ? `Cuadra: subtotal + IVA = ${money(calc.total)} (diferencia ${money(calc.diferencia)}).`
+                  : `No cuadra por ${money(calc.diferencia)}. Si es redondeo del CFDI, usa "Ajustar al total".`}
             </div>
           </div>
 
@@ -916,10 +917,10 @@ export default function NuevaFacturaPage() {
                   background: desglose.ok ? "var(--verde-claro)" : "var(--rojo-claro)",
                   color: desglose.ok ? "var(--verde-oscuro)" : "var(--rojo)" }}>
                   {desglose.conIva
-                    ? `✓ La suma del desglose (${money(sumaServicios)}) coincide con el TOTAL de la factura (precios con IVA).`
+                    ? `La suma del desglose (${money(sumaServicios)}) coincide con el TOTAL de la factura (precios con IVA).`
                     : desglose.sinIva
-                      ? `✓ La suma del desglose (${money(sumaServicios)}) coincide con el SUBTOTAL — los precios de este contrato son sin IVA; con IVA (×1.16) = ${money(sumaServicios * 1.16)} = el TOTAL de la factura.`
-                      : `✗ La suma del desglose (${money(sumaServicios)}) no cuadra: ni con el TOTAL (dif. ${money(sumaServicios - desglose.total)}) ni como SUBTOTAL + IVA (dif. ${money(sumaServicios * 1.16 - desglose.total)}).`}
+                      ? `La suma del desglose (${money(sumaServicios)}) coincide con el SUBTOTAL — los precios de este contrato son sin IVA; con IVA (×1.16) = ${money(sumaServicios * 1.16)} = el TOTAL de la factura.`
+                      : `La suma del desglose (${money(sumaServicios)}) no cuadra: ni con el TOTAL (dif. ${money(sumaServicios - desglose.total)}) ni como SUBTOTAL + IVA (dif. ${money(sumaServicios * 1.16 - desglose.total)}).`}
                 </div>
               )}
               {grupos.length > 0 && (

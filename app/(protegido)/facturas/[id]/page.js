@@ -19,6 +19,7 @@ import SelectorFoliosTraslado from "../../../../lib/SelectorFoliosTraslado";
 import { foliosDelContrato, ligarFolios, desligarFolios, estatusFolio, liberarFoliosDeFactura } from "../../../../lib/subrogadosCarga";
 import { foliosTrasladoDelContrato, ligarFoliosTraslado, desligarFoliosTraslado, estatusFolioTraslado, liberarFoliosTrasladoDeFactura } from "../../../../lib/trasladosCarga";
 import { formatCR } from "../../../../lib/formatoCR";
+import Icon from "../../../components/Icon";
 
 // Prefijo de folio de ingreso por capítulo (igual que en captura).
 const PREFIJO_CAPITULO = { "Integrales": "INT", "Servicios Integrales": "INT", "Área Médica": "AM", "Subrogados": "SS", "Cuadro Básico": "CB", "Compra Emergente": "CE" };
@@ -60,7 +61,7 @@ function Stepper({ titulo, flujo, labels, actual, historial, circuito, alertasMa
       <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 2 }}>{titulo}</div>
       {dias != null && (
         <div style={{ fontSize: 12, color: estancada ? "var(--rojo)" : "var(--texto-suave)", fontWeight: estancada ? 700 : 400, marginBottom: 10 }}>
-          {dias} día(s) en etapa{lim != null ? ` (umbral ${lim})` : ""}{estancada ? " ⚠️ estancada" : ""}
+          {dias} día(s) en etapa{lim != null ? ` (umbral ${lim})` : ""}{estancada ? <> <Icon name="alerta" size={12} /> estancada</> : ""}
         </div>
       )}
       {flujo.map((st, i) => {
@@ -75,7 +76,7 @@ function Stepper({ titulo, flujo, labels, actual, historial, circuito, alertasMa
               <div style={{ position: "absolute", left: 8, top: 18, bottom: 0, width: 2, background: done ? "var(--verde-oscuro)" : "var(--borde)" }} />
             )}
             <div style={{ width: 18, height: 18, borderRadius: "50%", background: done || actualEt ? color : "var(--blanco)", border: `2px solid ${color}`, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", color: done ? "#fff" : "var(--ambar)", fontSize: 11, fontWeight: 700, zIndex: 1 }}>
-              {done ? "✓" : omitida ? "!" : ""}
+              {done ? <Icon name="check" size={13} /> : omitida ? "!" : ""}
             </div>
             <div style={{ flex: 1 }}>
               <div style={{ fontSize: 13, fontWeight: actualEt ? 700 : 400, color: actualEt || done ? "var(--texto)" : omitida ? "var(--ambar)" : "var(--texto-suave)" }}>
@@ -114,7 +115,7 @@ function GuidedControl({ label, flujo, labels, actual, onSet, guardando, avanzar
             {guardando ? "Guardando…" : `Avanzar → ${labels[next]}`}
           </button>
         ) : (
-          <span style={{ fontSize: 12, color: "var(--verde-oscuro)", fontWeight: 600 }}>✓ etapa final</span>
+          <span style={{ fontSize: 12, color: "var(--verde-oscuro)", fontWeight: 600 }}><Icon name="check" size={13} /> etapa final</span>
         )}
         {prev && (
           <button className="boton secundario" style={{ fontSize: 12, padding: "6px 10px" }} disabled={guardando}
@@ -124,7 +125,7 @@ function GuidedControl({ label, flujo, labels, actual, onSet, guardando, avanzar
         )}
       </div>
       {avanzarBloqueado && next && hint && (
-        <div style={{ fontSize: 12, color: "var(--ambar)", marginTop: 6 }}>🔒 {hint}</div>
+        <div style={{ fontSize: 12, color: "var(--ambar)", marginTop: 6 }}><Icon name="candado" size={13} /> {hint}</div>
       )}
       {oficio && <div style={{ marginTop: 8 }}>{oficio}</div>}
     </div>
@@ -135,7 +136,7 @@ function GuidedControl({ label, flujo, labels, actual, onSet, guardando, avanzar
 function BotonOficio({ href, texto }) {
   return (
     <Link href={href} className="boton secundario" style={{ display: "inline-block", fontSize: 13, textDecoration: "none" }}>
-      📄 {texto}
+      <Icon name="documento" size={14} /> {texto}
     </Link>
   );
 }
@@ -487,7 +488,7 @@ export default function FacturaEstatusPage() {
         {puedeEliminar && (
           <button type="button" onClick={eliminarFactura} disabled={eliminando}
             style={{ marginLeft: "auto", fontSize: 13, background: "transparent", color: "var(--rojo)", border: "1px solid var(--rojo)", borderRadius: 8, padding: "6px 12px", cursor: "pointer" }}>
-            {eliminando ? "Eliminando…" : "🗑 Eliminar factura"}
+            {eliminando ? "Eliminando…" : <><Icon name="basura" size={14} /> Eliminar factura</>}
           </button>
         )}
       </div>
@@ -509,7 +510,7 @@ export default function FacturaEstatusPage() {
         <div>
           <strong>Fecha de factura:</strong> {factura.fecha_factura || "—"}
           {puedeEditar && !editFechas && (
-            <button type="button" onClick={abrirEditFechas} style={{ marginLeft: 8, fontSize: 12, padding: "1px 8px", border: "1px solid var(--borde)", borderRadius: 6, background: "var(--blanco)", cursor: "pointer" }}>✏️ editar</button>
+            <button type="button" onClick={abrirEditFechas} style={{ marginLeft: 8, fontSize: 12, padding: "1px 8px", border: "1px solid var(--borde)", borderRadius: 6, background: "var(--blanco)", cursor: "pointer" }}><Icon name="editar" size={13} /> editar</button>
           )}
           <div style={{ marginTop: 2 }}><strong>Periodo:</strong> {factura.periodo_inicio} → {factura.periodo_fin}</div>
         </div>
@@ -524,8 +525,8 @@ export default function FacturaEstatusPage() {
           </div>
         )}
         <div><strong>Validación:</strong>{" "}
-          {factura.validacion_ok === true ? <span style={{ color: "var(--verde-oscuro)" }}>✓ dentro de tolerancia</span>
-            : factura.validacion_ok === false ? <span style={{ color: "var(--rojo)" }}>✗ dif. {money(factura.diferencia_importe)}</span>
+          {factura.validacion_ok === true ? <span style={{ color: "var(--verde-oscuro)" }}><Icon name="check" size={13} /> dentro de tolerancia</span>
+            : factura.validacion_ok === false ? <span style={{ color: "var(--rojo)" }}><Icon name="equis" size={13} /> dif. {money(factura.diferencia_importe)}</span>
             : <span style={{ color: "var(--texto-suave)" }}>sin detalle capturado</span>}
         </div>
         {(factura.estatus_general === "gasto_reflejado" || String(factura.cr_contrarecibo ?? "").trim()) && (
@@ -556,7 +557,7 @@ export default function FacturaEstatusPage() {
             <span style={{ fontSize: 12, textTransform: "uppercase", letterSpacing: 0.4, color: "var(--texto-suave)" }}>Oficios de esta factura</span>
             <div style={{ display: "grid", gap: 4, marginTop: 5 }}>
               {oficiosFac.map((o) => {
-                const lbl = o.tipo === "envio_pago" ? "📨 Envío a pago (OOAD)" : o.tipo === "devolucion" ? "↩️ Devolución al proveedor" : o.tipo === "envio_servicio" ? "✔️ Envío a servicio" : o.tipo;
+                const lbl = o.tipo === "envio_pago" ? "Envío a pago (OOAD)" : o.tipo === "devolucion" ? "Devolución al proveedor" : o.tipo === "envio_servicio" ? "Envío a servicio" : o.tipo;
                 return (
                   <div key={o.folio} style={{ fontSize: 13.5 }}>
                     <strong>{lbl}:</strong> <span style={{ fontFamily: "monospace", fontWeight: 700 }}>{o.folio}</span>
@@ -576,7 +577,7 @@ export default function FacturaEstatusPage() {
         <div style={{ background: "var(--blanco)", border: "1px solid var(--borde)", borderRadius: 10, padding: "14px 16px", margin: "12px 0" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
             <div>
-              <h2 style={{ fontSize: 15, margin: 0 }}>📄 Factura escaneada</h2>
+              <h2 style={{ fontSize: 15, margin: 0 }}><Icon name="documento" size={16} /> Factura escaneada</h2>
               <div style={{ fontSize: 12, color: "var(--texto-suave)", marginTop: 2 }}>
                 Sube el PDF o imagen de la factura; queda guardada en SIGAF y ligada a este folio.
               </div>
@@ -584,7 +585,7 @@ export default function FacturaEstatusPage() {
             <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
               {adjunto ? (
                 <>
-                  <button className="boton" style={{ fontSize: 13 }} onClick={verFactura}>📄 Ver factura ↗</button>
+                  <button className="boton" style={{ fontSize: 13 }} onClick={verFactura}><Icon name="documento" size={14} /> Ver factura ↗</button>
                   <label className="boton secundario" style={{ fontSize: 13, cursor: subiendoFac ? "default" : "pointer" }}>
                     {subiendoFac ? "Subiendo…" : "Reemplazar"}
                     <input type="file" accept="application/pdf,image/*" style={{ display: "none" }} disabled={subiendoFac} onChange={(e) => { subirFactura(e.target.files?.[0]); e.target.value = ""; }} />
@@ -592,7 +593,7 @@ export default function FacturaEstatusPage() {
                 </>
               ) : (
                 <label className="boton" style={{ fontSize: 13, cursor: subiendoFac ? "default" : "pointer" }}>
-                  {subiendoFac ? "Subiendo…" : "📤 Subir factura"}
+                  {subiendoFac ? "Subiendo…" : <><Icon name="subir" size={14} /> Subir factura</>}
                   <input type="file" accept="application/pdf,image/*" style={{ display: "none" }} disabled={subiendoFac} onChange={(e) => { subirFactura(e.target.files?.[0]); e.target.value = ""; }} />
                 </label>
               )}
@@ -600,7 +601,7 @@ export default function FacturaEstatusPage() {
           </div>
           <div style={{ fontSize: 12, color: "var(--texto-suave)", marginTop: 8 }}>
             {adjunto
-              ? <>✔ Factura escaneada{adjunto.subido_at ? ` · subida ${new Date(adjunto.subido_at).toLocaleDateString("es-MX")}` : ""}, guardada en SIGAF.</>
+              ? <><Icon name="check" size={13} /> Factura escaneada{adjunto.subido_at ? ` · subida ${new Date(adjunto.subido_at).toLocaleDateString("es-MX")}` : ""}, guardada en SIGAF.</>
               : <>Aún sin escaneo. Acepta PDF o imagen (tope 20 MB).</>}
           </div>
         </div>
@@ -703,22 +704,22 @@ export default function FacturaEstatusPage() {
       </div>
 
       {factura.vigencia_alerta === "sin_vigencia" && (
-        <div style={{ background: "var(--rojo-claro)", color: "var(--rojo)", padding: "8px 12px", borderRadius: 8, fontSize: 13, marginBottom: 10 }}>⚠️ El periodo cae fuera de la vigencia del contrato.</div>
+        <div style={{ background: "var(--rojo-claro)", color: "var(--rojo)", padding: "8px 12px", borderRadius: 8, fontSize: 13, marginBottom: 10 }}><Icon name="alerta" size={14} /> El periodo cae fuera de la vigencia del contrato.</div>
       )}
       {factura.vigencia_alerta === "por_vencer" && (
-        <div style={{ background: "var(--ambar-claro)", color: "var(--ambar)", padding: "8px 12px", borderRadius: 8, fontSize: 13, marginBottom: 10 }}>⚠️ La vigencia del contrato está por vencer.</div>
+        <div style={{ background: "var(--ambar-claro)", color: "var(--ambar)", padding: "8px 12px", borderRadius: 8, fontSize: 13, marginBottom: 10 }}><Icon name="alerta" size={14} /> La vigencia del contrato está por vencer.</div>
       )}
 
       {/* Enlaces de re-factura */}
       {factura.anulada && (
         <div style={{ background: "var(--ambar-claro)", color: "var(--ambar)", padding: "10px 14px", borderRadius: 8, fontSize: 13, marginBottom: 10 }}>
-          🚫 Esta factura fue <strong>anulada</strong> (re-facturada). No cuenta en montos.
+          <Icon name="bloqueo" size={14} /> Esta factura fue <strong>anulada</strong> (re-facturada). No cuenta en montos.
           {factura.sustituida_por_id && <> Sustituida por <Link href={`/facturas/${factura.sustituida_por_id}`}>la nueva factura →</Link></>}
         </div>
       )}
       {factura.sustituye_a_id && (
         <div style={{ background: "var(--verde-claro)", color: "var(--verde-oscuro)", padding: "8px 12px", borderRadius: 8, fontSize: 13, marginBottom: 10 }}>
-          🔁 Esta factura <strong>sustituye</strong> a una devuelta. <Link href={`/facturas/${factura.sustituye_a_id}`}>Ver la factura original →</Link>
+          <Icon name="repetir" size={14} /> Esta factura <strong>sustituye</strong> a una devuelta. <Link href={`/facturas/${factura.sustituye_a_id}`}>Ver la factura original →</Link>
         </div>
       )}
 
@@ -774,13 +775,13 @@ export default function FacturaEstatusPage() {
       {(() => {
         const g = factura.estatus_general, f = factura.estatus_firmas;
         let msg = null;
-        if (g === "gasto_reflejado") msg = "✅ Esta factura ya tiene el gasto reflejado (pagada).";
-        else if (g === "en_tramite_ooad") msg = "🏛️ Esta factura está en trámite en la OOAD.";
-        else if (g === "enviada_ooad") msg = "📤 Esta factura fue enviada a la OOAD para su pago.";
-        else if (f === "autorizada_admin_contrato") msg = "✍️ Autorizada por el Administrador del Contrato.";
-        else if (f === "envio_firmas_admin_contrato") msg = "📤 Enviada a firma del Administrador del Contrato.";
-        else if (f === "autorizada_servicio") msg = "✍️ Validada por el servicio.";
-        else if (f === "envio_firmas_servicio") msg = "📤 Esta factura se encuentra en validación por el servicio.";
+        if (g === "gasto_reflejado") msg = "Esta factura ya tiene el gasto reflejado (pagada).";
+        else if (g === "en_tramite_ooad") msg = "Esta factura está en trámite en la OOAD.";
+        else if (g === "enviada_ooad") msg = "Esta factura fue enviada a la OOAD para su pago.";
+        else if (f === "autorizada_admin_contrato") msg = "Autorizada por el Administrador del Contrato.";
+        else if (f === "envio_firmas_admin_contrato") msg = "Enviada a firma del Administrador del Contrato.";
+        else if (f === "autorizada_servicio") msg = "Validada por el servicio.";
+        else if (f === "envio_firmas_servicio") msg = "Esta factura se encuentra en validación por el servicio.";
         return msg ? (
           <div style={{ background: "var(--verde-claro)", color: "var(--verde-oscuro)", padding: "8px 12px", borderRadius: 8, fontSize: 13, fontWeight: 600, marginBottom: 10 }}>{msg}</div>
         ) : null;

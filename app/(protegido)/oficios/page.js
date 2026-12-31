@@ -4,6 +4,7 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { supabase } from "../../../lib/supabaseClient";
 import { leerTodo } from "../../../lib/paginar";
+import Icon from "../../components/Icon";
 
 const money = (n) => (Number(n) || 0).toLocaleString("es-MX", { style: "currency", currency: "MXN" });
 const TIPO_LABEL = { envio_pago: "Envío a pago (OOAD)", devolucion: "Devolución a proveedor", envio_servicio: "Envío a servicio" };
@@ -100,7 +101,7 @@ export default function OficiosPage() {
                   <td style={{ ...td, textAlign: "right" }}>{money(o.total)}</td>
                   <td style={td}>{new Date(o.created_at).toLocaleDateString("es-MX")}</td>
                   <td style={td} onClick={(e) => e.stopPropagation()}>
-                    <Link href={`/facturas?reimprimir=${o.id}`} className="boton secundario" style={{ fontSize: 12, padding: "5px 10px", textDecoration: "none", whiteSpace: "nowrap" }}>🖨 Reimprimir</Link>
+                    <Link href={`/facturas?reimprimir=${o.id}`} className="boton secundario" style={{ fontSize: 12, padding: "5px 10px", textDecoration: "none", whiteSpace: "nowrap" }}><Icon name="imprimir" size={14} /> Reimprimir</Link>
                   </td>
                   <td style={{ ...td, color: "var(--texto-suave)" }}>{abierto === o.id ? "▲" : "▼"}</td>
                 </tr>

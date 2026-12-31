@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { supabase } from "../../../lib/supabaseClient";
 import { siguienteFolioSerie, FOLIO_PENDIENTE } from "../../../lib/folios";
 import { cargarJefeContrato } from "../../../lib/bandejaScope";
+import Icon from "../../components/Icon";
 
 const money = (n) => (Number(n) || 0).toLocaleString("es-MX", { style: "currency", currency: "MXN" });
 const hoy = () => new Date().toLocaleDateString("es-MX", { day: "2-digit", month: "long", year: "numeric" });
@@ -294,7 +295,7 @@ export default function ValidacionServicioPage() {
       if (imprimir) window.print();
       setSel({}); setOficio(null); setMotivo(""); setAvisoNoConfirmado(false);
       setMensaje(`Oficio ${folio} registrado · ${ids.length} factura(s) ${oficio.dictamen === "cumplimiento" ? "validadas (cumplimiento)" : "marcadas por incumplimiento"}.`
-        + (fallas.length ? ` ⚠️ No se pudo actualizar el estatus de ${fallas.length}: ${fallas.join(" · ")}` : ""));
+        + (fallas.length ? ` — No se pudo actualizar el estatus de ${fallas.length}: ${fallas.join(" · ")}` : ""));
     } catch (e) { setMensaje("No se pudo guardar: " + e.message); }
     setGuardando(false);
   };
@@ -319,14 +320,14 @@ export default function ValidacionServicioPage() {
             <button className="boton secundario" onClick={() => window.print()}>Imprimir / Guardar PDF</button>
           ) : (
             <>
-              <button className="boton" onClick={() => confirmar(true)} disabled={guardando}>{guardando ? "Guardando…" : "🖨 Imprimir y enviar a Presupuesto"}</button>
+              <button className="boton" onClick={() => confirmar(true)} disabled={guardando}>{guardando ? "Guardando…" : <><Icon name="imprimir" size={14} /> Imprimir y enviar a Presupuesto</>}</button>
               <button className="boton secundario" onClick={() => { setAvisoNoConfirmado(true); window.print(); }} disabled={guardando} title="Solo imprime; NO registra la solicitud">Solo imprimir (borrador)</button>
             </>
           )}
         </div>
         {avisoNoConfirmado && (
           <div className="no-print" style={{ background: "var(--rojo-claro)", color: "var(--rojo)", border: "1px solid var(--rojo)", borderRadius: 8, padding: "8px 12px", fontSize: 13, marginBottom: 12, fontWeight: 600 }}>
-            ⚠️ Imprimiste un <strong>borrador</strong>: la solicitud <strong>todavía NO se envió a Presupuesto</strong>. Usa <strong>«Imprimir y enviar a Presupuesto»</strong>.
+            <Icon name="alerta" size={14} style={{ verticalAlign: "-2px" }} /> Imprimiste un <strong>borrador</strong>: la solicitud <strong>todavía NO se envió a Presupuesto</strong>. Usa <strong>«Imprimir y enviar a Presupuesto»</strong>.
           </div>
         )}
         <div className="hoja">
@@ -420,15 +421,15 @@ export default function ValidacionServicioPage() {
             <button className="boton secundario" onClick={() => window.print()}>Imprimir / Guardar PDF</button>
           ) : (
             <>
-              <button className="boton" onClick={() => confirmar(true)} disabled={guardando}>{guardando ? "Guardando…" : "🖨 Imprimir y registrar"}</button>
+              <button className="boton" onClick={() => confirmar(true)} disabled={guardando}>{guardando ? "Guardando…" : <><Icon name="imprimir" size={14} /> Imprimir y registrar</>}</button>
               <button className="boton secundario" onClick={() => { setAvisoNoConfirmado(true); window.print(); }} disabled={guardando} title="Solo imprime para revisar; NO registra el oficio ni cambia el estatus">Solo imprimir (borrador)</button>
             </>
           )}
-          {variosProv && <span style={{ fontSize: 12, color: "var(--ambar)" }}>⚠️ Varios proveedores; el encabezado usa el primero. Ideal: un oficio por proveedor.</span>}
+          {variosProv && <span style={{ fontSize: 12, color: "var(--ambar)", display: "inline-flex", alignItems: "center", gap: 5 }}><Icon name="alerta" size={13} /> Varios proveedores; el encabezado usa el primero. Ideal: un oficio por proveedor.</span>}
         </div>
         {avisoNoConfirmado && !oficio.reimpresion && (
           <div className="no-print" style={{ background: "var(--rojo-claro)", color: "var(--rojo)", border: "1px solid var(--rojo)", borderRadius: 8, padding: "8px 12px", fontSize: 13, marginBottom: 12, fontWeight: 600 }}>
-            ⚠️ Imprimiste un <strong>borrador</strong>: el oficio <strong>todavía NO está registrado</strong> ni cambió el estatus. Usa <strong>«Imprimir y registrar»</strong> para dejarlo asentado.
+            <Icon name="alerta" size={14} style={{ verticalAlign: "-2px" }} /> Imprimiste un <strong>borrador</strong>: el oficio <strong>todavía NO está registrado</strong> ni cambió el estatus. Usa <strong>«Imprimir y registrar»</strong> para dejarlo asentado.
           </div>
         )}
         <div className="hoja">
@@ -638,7 +639,7 @@ export default function ValidacionServicioPage() {
         <>
           {sinAsignacion && (
             <div style={{ background: "var(--ambar-claro)", color: "var(--ambar)", padding: "8px 12px", borderRadius: 8, fontSize: 13, marginTop: 12 }}>
-              ⚠️ Este jefe aún no tiene proveedores asignados (pendiente tu Excel proveedor→jefe). Mientras, se muestran <strong>todas</strong> las facturas enviadas al servicio.
+<Icon name="alerta" size={14} style={{ verticalAlign: "-2px" }} /> Este jefe aún no tiene proveedores asignados (pendiente tu Excel proveedor→jefe). Mientras, se muestran <strong>todas</strong> las facturas enviadas al servicio.
             </div>
           )}
 
@@ -673,7 +674,7 @@ export default function ValidacionServicioPage() {
           </div>
           {contratoActivo != null ? (
             <p style={{ fontSize: 12, color: "var(--verde-oscuro)", marginTop: 6 }}>
-              🔒 Oficio del contrato <strong>{contratoLabel(seleccionadas[0])}</strong>. Las facturas de otros contratos quedan bloqueadas; para otro contrato genera un oficio aparte.
+<Icon name="candado" size={13} style={{ verticalAlign: "-2px" }} /> Oficio del contrato <strong>{contratoLabel(seleccionadas[0])}</strong>. Las facturas de otros contratos quedan bloqueadas; para otro contrato genera un oficio aparte.
             </p>
           ) : (
             <p style={{ fontSize: 12, color: "var(--texto-suave)", marginTop: 6 }}>
@@ -724,7 +725,7 @@ export default function ValidacionServicioPage() {
                             {detData[f.id] === "load" || detData[f.id] == null ? (
                               <span style={{ fontSize: 13, color: "var(--texto-suave)" }}>Cargando detalle…</span>
                             ) : detData[f.id].length === 0 ? (
-                              <span style={{ fontSize: 13, color: "var(--ambar)" }}>⚠️ Esta factura no tiene desglose de servicios capturado en el sistema.</span>
+                              <span style={{ fontSize: 13, color: "var(--ambar)", display: "inline-flex", alignItems: "center", gap: 5 }}><Icon name="alerta" size={13} /> Esta factura no tiene desglose de servicios capturado en el sistema.</span>
                             ) : (
                               <div>
                                 <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 6 }}>Detalle de servicios en sistema (coteje contra la factura en papel)</div>
@@ -753,12 +754,12 @@ export default function ValidacionServicioPage() {
                                       return (<>
                                       <tr>
                                         <td style={{ ...td, fontWeight: 700, borderTop: "2px solid #333" }} colSpan={3}>Total en sistema{sinIva && !conIva ? " (subtotal, sin IVA)" : ""}</td>
-                                        <td style={{ ...td, fontWeight: 700, textAlign: "right", borderTop: "2px solid #333", color: ok ? "var(--verde-oscuro)" : "var(--rojo)" }}>{money(tot)}{ok ? " ✓" : " ✗"}</td>
+                                        <td style={{ ...td, fontWeight: 700, textAlign: "right", borderTop: "2px solid #333", color: ok ? "var(--verde-oscuro)" : "var(--rojo)" }}>{money(tot)} {ok ? <Icon name="check" size={13} style={{ verticalAlign: "-2px" }} /> : <Icon name="equis" size={13} style={{ verticalAlign: "-2px" }} />}</td>
                                       </tr>
                                       {sinIva && !conIva && (
                                         <tr>
                                           <td style={{ ...td, color: "var(--texto-suave)", fontSize: 12 }} colSpan={3}>+ IVA (×1.16) = total</td>
-                                          <td style={{ ...td, textAlign: "right", fontSize: 12, color: "var(--verde-oscuro)" }}>{money(tot * 1.16)} ✓</td>
+                                          <td style={{ ...td, textAlign: "right", fontSize: 12, color: "var(--verde-oscuro)" }}>{money(tot * 1.16)} <Icon name="check" size={12} style={{ verticalAlign: "-2px" }} /></td>
                                         </tr>
                                       )}
                                       <tr>
@@ -803,15 +804,15 @@ export default function ValidacionServicioPage() {
                             {f._estado === "validada"
                               ? (f._val?.dictamen === "devolucion"
                                   ? <span style={{ fontSize: 12, fontWeight: 700, color: "var(--ambar)" }}>↩ Devolución solicitada</span>
-                                  : <span style={{ fontSize: 12, fontWeight: 700, color: f._val?.dictamen === "incumplimiento" ? "var(--rojo)" : "var(--verde-oscuro)" }}>{f._val?.dictamen === "incumplimiento" ? "✗ Incumplimiento" : "✓ Validada"}</span>)
-                              : <span style={{ fontSize: 12, fontWeight: 700, color: "var(--ambar)" }}>⏳ Pendiente</span>}
+                                  : <span style={{ fontSize: 12, fontWeight: 700, color: f._val?.dictamen === "incumplimiento" ? "var(--rojo)" : "var(--verde-oscuro)", display: "inline-flex", alignItems: "center", gap: 4 }}>{f._val?.dictamen === "incumplimiento" ? <><Icon name="equis" size={12} /> Incumplimiento</> : <><Icon name="check" size={12} /> Validada</>}</span>)
+                              : <span style={{ fontSize: 12, fontWeight: 700, color: "var(--ambar)", display: "inline-flex", alignItems: "center", gap: 4 }}><Icon name="reloj" size={12} /> Pendiente</span>}
                           </td>
                           <td style={td}><span style={{ fontWeight: 600 }}>{f.folio_ingreso}</span><div style={{ fontSize: 11, color: "var(--texto-suave)" }}>{f.folio_proveedor}</div></td>
                           <td style={{ ...td, maxWidth: 200, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.proveedores?.razon_social ?? "—"}</td>
                           <td style={{ ...td, textAlign: "right" }}>{money(f.importe_factura)}</td>
                           <td style={td}>
                             {f._estado === "validada" && f._val?.oficio_folio
-                              ? <button className="boton secundario" style={{ fontSize: 12, padding: "5px 10px" }} onClick={() => verOficioValidacion(f)}>🖨 Ver oficio {f._val.oficio_folio}</button>
+                              ? <button className="boton secundario" style={{ fontSize: 12, padding: "5px 10px" }} onClick={() => verOficioValidacion(f)}><Icon name="imprimir" size={13} /> Ver oficio {f._val.oficio_folio}</button>
                               : <span style={{ fontSize: 12, color: "var(--texto-suave)" }}>—</span>}
                           </td>
                         </tr>

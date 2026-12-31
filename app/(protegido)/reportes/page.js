@@ -9,6 +9,7 @@ import ConciliacionProveedor, { descargarConciliacionWord } from "../../../lib/C
 import { leerReporteCE, cruzarCE, armarReporteCE } from "../../../lib/cruceCompraEmergente";
 import BotonPresentacion from "../../../lib/presentacion/BotonPresentacion";
 import { baseUnidad } from "../../../lib/contratos";
+import Icon from "../../components/Icon";
 
 const money = (n) => (Number(n) || 0).toLocaleString("es-MX", { style: "currency", currency: "MXN" });
 const hoy = () => new Date();
@@ -607,8 +608,8 @@ export default function ReportesPage() {
         <div><label style={lbl}>Representante legal del proveedor</label><input style={{ ...inp, width: 260 }} value={docInst.representante} onChange={(e) => setDocInst((p) => ({ ...p, representante: e.target.value }))} placeholder="Quien firma por el proveedor" /></div>
         <div><label style={lbl}>Hora inicio</label><input style={{ ...inp, width: 90 }} value={docInst.horaInicio} onChange={(e) => setDocInst((p) => ({ ...p, horaInicio: e.target.value }))} /></div>
         <div><label style={lbl}>Hora fin</label><input style={{ ...inp, width: 90 }} value={docInst.horaFin} onChange={(e) => setDocInst((p) => ({ ...p, horaFin: e.target.value }))} /></div>
-        <button className="boton secundario" onClick={() => window.print()}>⬇ Imprimir / Guardar PDF</button>
-        <button className="boton secundario" onClick={() => descargarConciliacionWord(docInst).catch((e) => setMsg("No se pudo generar el Word: " + e.message))}>⬇ Descargar Word</button>
+        <button className="boton secundario" onClick={() => window.print()}><Icon name="imprimir" size={14} /> Imprimir / Guardar PDF</button>
+        <button className="boton secundario" onClick={() => descargarConciliacionWord(docInst).catch((e) => setMsg("No se pudo generar el Word: " + e.message))}><Icon name="descargar" size={14} /> Descargar Word</button>
         {msg && <span style={{ fontSize: 12, color: "var(--rojo)" }}>{msg}</span>}
       </div>
       <ConciliacionProveedor datos={docInst} />
@@ -733,9 +734,9 @@ export default function ReportesPage() {
 
             <div style={{ display: "flex", gap: 8, marginTop: 12, alignItems: "center", flexWrap: "wrap" }}>
               <button className="boton" onClick={generar} disabled={generando}>{generando ? "Generando…" : "Generar reporte"}</button>
-              {res && <button className="boton secundario" onClick={exportExcel}>⬇ Excel</button>}
-              {res && <button className="boton secundario" onClick={exportPDF}>⬇ PDF</button>}
-              {res && repKey === "r11" && res.acta && <button className="boton" onClick={() => setDocInst({ ...res.acta, fecha: new Date().toLocaleDateString("en-CA"), representante: "", horaInicio: "08:00", horaFin: "09:00" })}>📄 Generar acta institucional (PDF / Word)</button>}
+              {res && <button className="boton secundario" onClick={exportExcel}><Icon name="exportar" size={14} /> Excel</button>}
+              {res && <button className="boton secundario" onClick={exportPDF}><Icon name="exportar" size={14} /> PDF</button>}
+              {res && repKey === "r11" && res.acta && <button className="boton" onClick={() => setDocInst({ ...res.acta, fecha: new Date().toLocaleDateString("en-CA"), representante: "", horaInicio: "08:00", horaFin: "09:00" })}><Icon name="documento" size={14} /> Generar acta institucional (PDF / Word)</button>}
               {msg && <span style={{ fontSize: 12, color: "var(--rojo)" }}>{msg}</span>}
             </div>
           </div>
@@ -746,7 +747,7 @@ export default function ReportesPage() {
               <div style={{ fontSize: 12, color: "var(--texto-suave)", marginBottom: 8 }}>
                 HGZ No. 02 · Generado {new Date().toLocaleString("es-MX")}{res.resumen ? " · " + res.resumen : ""}
               </div>
-              {res.nota && <div style={{ background: "var(--ambar-claro)", color: "var(--ambar)", padding: "8px 12px", borderRadius: 8, fontSize: 13, marginBottom: 8 }}>⚠️ {res.nota}</div>}
+              {res.nota && <div style={{ background: "var(--ambar-claro)", color: "var(--ambar)", padding: "8px 12px", borderRadius: 8, fontSize: 13, marginBottom: 8 }}><Icon name="alerta" size={13} /> {res.nota}</div>}
               {res.tarjetas && (
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 10, marginBottom: 14 }}>
                   {res.tarjetas.map((t) => (

@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../../lib/supabaseClient";
 import { cargarDatosPresentacion } from "../../../lib/presentacion/datos";
+import Icon from "../../components/Icon";
 
 const inp = { padding: "7px 9px", borderRadius: 8, border: "1px solid var(--borde)", fontSize: 13, width: "100%", boxSizing: "border-box" };
 const lbl = { fontSize: 12, color: "var(--texto-suave)", display: "block", marginBottom: 2 };
@@ -141,7 +142,7 @@ export default function MinutaPage() {
         <div style={{ overflowX: "auto" }}>
           <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 760 }}>
             <thead><tr>
-              <th style={{ ...th, width: 28 }}>✓</th><th style={th}>Acuerdo / compromiso</th><th style={th}>Responsable</th>
+              <th style={{ ...th, width: 28 }}><Icon name="check" size={13} /></th><th style={th}>Acuerdo / compromiso</th><th style={th}>Responsable</th>
               <th style={th}>Fecha de cumplimiento</th><th style={th}>Seguimiento / acción de mejora</th><th style={{ ...th, width: 28 }}></th>
             </tr></thead>
             <tbody>
@@ -162,7 +163,7 @@ export default function MinutaPage() {
 
       <div style={{ ...card, marginBottom: 14 }}>
         <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 4 }}>Pliegos de comisión pendientes de presentar a Finanzas <span style={{ fontWeight: 400, color: "var(--texto-suave)", fontSize: 12 }}>(Fondo Fijo · sin fecha de recibido)</span></div>
-        {pliegos.length === 0 ? <div style={{ fontSize: 13, color: "var(--texto-suave)" }}>Al corte no hay pliegos pendientes. ✅</div> : (
+        {pliegos.length === 0 ? <div style={{ fontSize: 13, color: "var(--texto-suave)" }}>Al corte no hay pliegos pendientes.</div> : (
           <div style={{ overflowX: "auto" }}>
             <table style={{ width: "100%", borderCollapse: "collapse" }}>
               <thead><tr><th style={th}>Folio</th><th style={th}>Fecha</th><th style={th}>Matrícula</th><th style={th}>Nombre</th><th style={th}>Turno</th><th style={th}>Lugar</th></tr></thead>
@@ -176,7 +177,7 @@ export default function MinutaPage() {
       </div>
 
       <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-        <button className="boton" onClick={generar} disabled={ocupado} style={{ fontSize: 14 }}>{ocupado ? "Generando…" : "⬇ Generar y descargar Word"}</button>
+        <button className="boton" onClick={generar} disabled={ocupado} style={{ fontSize: 14 }}>{ocupado ? "Generando…" : <><Icon name="exportar" size={14} /> Generar y descargar Word</>}</button>
         {(estado || error) && <span style={{ fontSize: 12.5, color: error ? "var(--rojo, #b42318)" : "var(--texto-suave)" }}>{error ? "Error: " + error : estado}</span>}
       </div>
     </div>

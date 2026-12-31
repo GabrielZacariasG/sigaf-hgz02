@@ -5,6 +5,7 @@ import Link from "next/link";
 import * as XLSX from "xlsx";
 import { supabase } from "../../../lib/supabaseClient";
 import { EJERCICIO_ACTUAL } from "../../../lib/ejercicio";
+import Icon from "../../components/Icon";
 
 const money = (n) => (Number(n) || 0).toLocaleString("es-MX", { style: "currency", currency: "MXN" });
 const PERIODO = String(EJERCICIO_ACTUAL);
@@ -305,7 +306,7 @@ export default function ConciliarPage() {
             </div>
             <div style={{ fontSize: 12, color: "var(--texto-suave)", margin: "3px 0 8px" }}>{s.hint}</div>
             <input type="file" accept=".xls,.xlsx,.csv" onChange={(e) => setSlot(s.id, e.target.files?.[0])} />
-            {files[s.id] && <div style={{ fontSize: 12, color: "var(--verde)", marginTop: 4 }}>✓ {files[s.id].name}</div>}
+            {files[s.id] && <div style={{ fontSize: 12, color: "var(--verde)", marginTop: 4 }}><Icon name="check" size={13} /> {files[s.id].name}</div>}
           </div>
         ))}
       </div>
@@ -370,7 +371,7 @@ export default function ConciliarPage() {
                       const sel = confirmados[pc.key] === c.id;
                       return (
                         <button key={c.id} onClick={() => toggleConfirm(pc.key, c.id)} style={{ fontSize: 12, padding: "5px 9px", borderRadius: 8, cursor: "pointer", border: sel ? "2px solid var(--verde)" : "1px solid var(--borde)", background: sel ? "color-mix(in srgb, var(--verde) 12%, transparent)" : "var(--blanco)" }}>
-                          {sel ? "✓ " : ""}{c.f.folio_proveedor} · {c.f.proveedores?.razon_social?.slice(0, 18) ?? "—"} · {money(c.f.importe_factura)}{c.f.cr_contrarecibo ? " · (ya CR)" : ""}
+                          {sel ? <Icon name="check" size={12} /> : null} {c.f.folio_proveedor} ·{c.f.proveedores?.razon_social?.slice(0, 18) ?? "—"} · {money(c.f.importe_factura)}{c.f.cr_contrarecibo ? " · (ya CR)" : ""}
                         </button>
                       );
                     })}

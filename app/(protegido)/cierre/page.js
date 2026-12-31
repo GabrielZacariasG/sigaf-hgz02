@@ -6,6 +6,7 @@ import { supabase } from "../../../lib/supabaseClient";
 import { leerDispoIMKK022 } from "../../../lib/dispo";
 import { formatCR } from "../../../lib/formatoCR";
 import { EJERCICIO_ACTUAL } from "../../../lib/ejercicio";
+import Icon from "../../components/Icon";
 
 const money = (n) => (Number(n) || 0).toLocaleString("es-MX", { style: "currency", currency: "MXN" });
 const TOL = 1.0; // tolerancia de cuadre ($1)
@@ -267,7 +268,7 @@ export default function CierrePage() {
         </div>
       )}
 
-      {mensaje && <p style={{ fontSize: 13, color: mensaje.startsWith("✅") ? "var(--verde-oscuro)" : "var(--rojo)", marginTop: 10 }}>{mensaje}</p>}
+      {mensaje && <p style={{ fontSize: 13, color: mensaje.startsWith("✅") ? "var(--verde-oscuro)" : "var(--rojo)", marginTop: 10, display: "flex", alignItems: "center", gap: 6 }}><Icon name={mensaje.startsWith("✅") ? "check" : "alerta"} size={14} />{mensaje.replace(/^(\u2705|\u26A0\uFE0F?|\u274C)\s*/, "")}</p>}
 
       {/* Resumen */}
       {movs.length > 0 && (
@@ -318,7 +319,7 @@ export default function CierrePage() {
                                 <div style={{ fontSize: 13, marginBottom: 8 }}>
                                   {pago ? "Marca las facturas que suman el pago del día:" : "Marca las facturas a revertir (se canceló su CR):"}
                                   {" "}<strong>Seleccionado: {money(sumaSel)}</strong> / Movimiento {money(Math.abs(m.delta))}{" "}
-                                  {Math.abs(sumaSel - Math.abs(m.delta)) <= TOL ? <span style={{ color: "var(--verde-oscuro)", fontWeight: 700 }}>✓ cuadra</span> : <span style={{ color: "var(--texto-suave)" }}>(dif. {money(sumaSel - Math.abs(m.delta))})</span>}
+                                  {Math.abs(sumaSel - Math.abs(m.delta)) <= TOL ? <span style={{ color: "var(--verde-oscuro)", fontWeight: 700 }}><Icon name="check" size={13} style={{ verticalAlign: "-2px" }} /> cuadra</span> : <span style={{ color: "var(--texto-suave)" }}>(dif. {money(sumaSel - Math.abs(m.delta))})</span>}
                                 </div>
                                 <table style={{ width: "100%", borderCollapse: "collapse" }}>
                                   <thead><tr>

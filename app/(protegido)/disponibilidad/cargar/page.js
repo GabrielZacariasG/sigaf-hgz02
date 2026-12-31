@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { supabase } from "../../../../lib/supabaseClient";
 import { leerDispoIMKK022, guardarLoteDispo, totalesDispo, UI_HGZ2 } from "../../../../lib/dispo";
+import Icon from "../../../components/Icon";
 
 const money = (n) => (Number(n) || 0).toLocaleString("es-MX", { style: "currency", currency: "MXN" });
 const fechaTxt = (f) => (f ? new Date(f + "T00:00:00").toLocaleDateString("es-MX", { day: "2-digit", month: "short", year: "numeric" }) : "—");
@@ -77,7 +78,7 @@ export default function CargarDispoPage() {
       </div>
 
       {error && <p style={{ color: "var(--rojo)", fontSize: 13, marginTop: 12 }}>{error}</p>}
-      {ok && <p style={{ color: "var(--verde-oscuro, var(--verde))", fontSize: 14, marginTop: 12, fontWeight: 600 }}>{ok}</p>}
+      {ok && <p style={{ color: "var(--verde-oscuro, var(--verde))", fontSize: 14, marginTop: 12, fontWeight: 600, display: "flex", alignItems: "center", gap: 6 }}><Icon name="check" size={15} />{ok.replace(/^\u2705\s*/, "")}</p>}
 
       {lecturas.length > 0 && (
         <>

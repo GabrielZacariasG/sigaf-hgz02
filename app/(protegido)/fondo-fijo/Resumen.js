@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { supabase } from "../../../lib/supabaseClient";
 import { COLUMNAS_MES, controlFondo, leerTodo, money, proyeccion, resumenMensual } from "../../../lib/fondoFijo";
 import { Mensaje, tarjeta, td, th, titulo } from "./comun";
+import Icon from "../../components/Icon";
 
 const n0 = (n) => (n ? Math.round(n).toLocaleString("es-MX") : "—");
 
@@ -61,7 +62,7 @@ export default function Resumen({ gastos, reembolsos }) {
           <div style={{ marginTop: 10, display: "grid", gap: 6 }}>
             {cf.alertas.map((a, i) => (
               <div key={i} style={{ fontSize: 13, padding: "7px 10px", borderRadius: 8, borderLeft: `4px solid ${a.nivel === "rojo" ? "var(--rojo)" : "#d97706"}`, background: a.nivel === "rojo" ? "rgba(220,38,38,.07)" : "rgba(217,119,6,.08)" }}>
-                {a.nivel === "rojo" ? "⛔ " : "⚠️ "}{a.t}
+                {a.nivel === "rojo" ? <Icon name="bloqueo" size={13} /> : <Icon name="alerta" size={13} />} {a.t}
               </div>
             ))}
           </div>

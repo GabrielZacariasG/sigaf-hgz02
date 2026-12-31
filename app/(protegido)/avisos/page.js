@@ -10,6 +10,7 @@ import { abrirPdfAvisos } from "../../../lib/pdfAvisos";
 import { LABEL_GENERAL, LABEL_FIRMAS, LABEL_PEDIDO, generaPedidoRecepcion, puedeEnviarOoad, periodoTxt, pasivosPrimero } from "../../../lib/estatus";
 import { formatCR } from "../../../lib/formatoCR";
 import Tablero from "./Tablero";
+import Icon from "../../components/Icon";
 
 const money = (n) => (Number(n) || 0).toLocaleString("es-MX", { style: "currency", currency: "MXN" });
 const COLOR = { verde: ["#e6f4ea", "#1e7a3c"], ambar: ["#fef3c7", "#92400e"], rojo: ["#fee2e2", "#b91c1c"], validada: ["#e0ecff", "#1d4ed8"], gris: ["#f1f1f1", "#555"] };
@@ -100,7 +101,7 @@ export default function AvisosPage() {
       <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
         <h1 style={{ fontSize: 22, margin: 0 }}>Bandeja de avisos</h1>
         <button className="boton" style={{ fontSize: 13 }} title="Resumen para la jefa: qué facturas pasan, cuáles con oficio de apoyo, cuáles no y qué hay que empujar"
-          onClick={() => { try { abrirPdfAvisos(a, pendienteDe); } catch (e) { setError(e.message); } }}>⬇ Descargar resumen en PDF</button>
+          onClick={() => { try { abrirPdfAvisos(a, pendienteDe); } catch (e) { setError(e.message); } }}><Icon name="exportar" size={14} /> Descargar resumen en PDF</button>
       </div>
       <p style={{ fontSize: 13, color: "var(--texto-suave)", maxWidth: 950, margin: "4px 0 0" }}>
         Qué hacer hoy con lo que ya sabe SIGAF: facturas listas para OOAD, pedido-recepción recibido, y si el dictamen del contrato alcanza

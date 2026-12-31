@@ -45,7 +45,7 @@ function Pill({ etapa }) {
 }
 
 function Tabla({ rows, mostrarAnio }) {
-  if (!rows.length) return <p style={{ fontSize: 13, color: "var(--texto-suave)", padding: "6px 2px" }}>Sin facturas en este grupo. ✅</p>;
+  if (!rows.length) return <p style={{ fontSize: 13, color: "var(--texto-suave)", padding: "6px 2px" }}>Sin facturas en este grupo.</p>;
   const total = rows.reduce((s, f) => s + (Number(f.importe_factura) || 0), 0);
   return (
     <div style={{ overflowX: "auto" }}>

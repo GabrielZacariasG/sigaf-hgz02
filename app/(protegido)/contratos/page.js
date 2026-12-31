@@ -20,6 +20,7 @@ import { dibujarCaptura, copiarCaptura } from "../../../lib/capturaContratos";
 import { cargarTraslados, clasificar, devengoPorContrato, CUENTAN } from "../../../lib/traslados";
 import AvanceTraslados from "../../../lib/AvanceTraslados";
 import { sinDuplicadosCDSMS } from "../../../lib/subrogadosComun";
+import Icon from "../../components/Icon";
 
 const money = (n) => (Number(n) || 0).toLocaleString("es-MX", { style: "currency", currency: "MXN" });
 const money0 = (n) => (Number(n) || 0).toLocaleString("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 });
@@ -367,7 +368,7 @@ export default function ContratosPage() {
               <div style={{ fontSize: 12.5, margin: "0 0 8px", padding: "8px 10px", background: "#fff", border: "1px solid var(--borde)", borderRadius: 8, maxWidth: 900 }}>
                 <div style={{ display: "flex", gap: 18, flexWrap: "wrap", marginBottom: 6 }}>
                   <span>Gasto promedio mensual: <strong>{money(x.promedio)}</strong></span>
-                  {trasIds.has(c.id) && trasMeses && <button className="boton" style={{ fontSize: 12, padding: "3px 10px" }} onClick={(e) => { e.stopPropagation(); setAvanceDe({ c, x }); }} title="Tabla del avance semanal del contrato de traslados (vigencia, devengo, saldo, promedio, proyección y economía) para pegar en el correo">✉ Avance para correo</button>}
+                  {trasIds.has(c.id) && trasMeses && <button className="boton" style={{ fontSize: 12, padding: "3px 10px" }} onClick={(e) => { e.stopPropagation(); setAvanceDe({ c, x }); }} title="Tabla del avance semanal del contrato de traslados (vigencia, devengo, saldo, promedio, proyección y economía) para pegar en el correo"><Icon name="correo" size={14} /> Avance para correo</button>}
                   <span>El saldo alcanza: <strong>{x.cobertura == null ? "—" : `${x.cobertura.toFixed(1)} meses`}</strong> · faltan {x.mesesRestantes} meses de vigencia</span>
                   {x.maxU > 0 && !x.yaAmpliado && <span>Ampliación todavía posible (hasta {c.tope_ampliacion_pct ?? 20}%): <strong>{money(x.ampDisponible)}</strong></span>}
                 </div>
@@ -439,8 +440,8 @@ export default function ContratosPage() {
       <button className={vista === "linea" ? "boton" : "boton secundario"} onClick={() => setVista("linea")} style={{ fontSize: 13, padding: "6px 14px" }}>Línea mensual</button>
       <label style={{ fontSize: 13 }}><input type="checkbox" checked={con2025} onChange={(e) => setCon2025(e.target.checked)} /> incluir contratos 2025 ya cerrados</label>
       <input placeholder="Buscar contrato, proveedor, dictamen…" value={busca} onChange={(e) => setBusca(e.target.value)} style={{ padding: "6px 10px", borderRadius: 8, border: "1px solid var(--borde)", minWidth: 220 }} />
-      <button className="boton secundario" onClick={exportar} style={{ fontSize: 13 }}>⬇ Descargar como cédula</button>
-      <button className="boton" onClick={captura} title="Imagen ejecutiva de los contratos que estás viendo (filtro y búsqueda), lista para pegar en el correo de los viernes" style={{ fontSize: 13 }}>📷 Captura para correo</button>
+      <button className="boton secundario" onClick={exportar} style={{ fontSize: 13 }}><Icon name="exportar" size={14} /> Descargar como cédula</button>
+      <button className="boton" onClick={captura} title="Imagen ejecutiva de los contratos que estás viendo (filtro y búsqueda), lista para pegar en el correo de los viernes" style={{ fontSize: 13 }}><Icon name="camara" size={14} /> Captura para correo</button>
     </div>
   );
 

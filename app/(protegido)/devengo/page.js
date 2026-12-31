@@ -286,7 +286,7 @@ export default function DevengoPage() {
 
       {contratoId && (
         <div style={{ display: "flex", gap: 8, marginBottom: 14 }}>
-          {[["capturar", "✍️ Capturar"], ["resumen", "📋 Resumen y facturar"]].map(([k, t]) => (
+          {[["capturar", "Capturar"], ["resumen", "Resumen y facturar"]].map(([k, t]) => (
             <button key={k} onClick={() => setModo(k)}
               style={{ border: "1px solid " + (modo === k ? "#0e6b44" : "#cfe0d6"), background: modo === k ? "#0e6b44" : "#fff", color: modo === k ? "#fff" : "#1c2521", borderRadius: 8, padding: "8px 16px", fontSize: 13.5, fontWeight: modo === k ? 700 : 400, cursor: "pointer" }}>
               {t}
@@ -449,7 +449,7 @@ export default function DevengoPage() {
                       <td style={{ ...td, color: "#6b776f" }}>{fechaTxt(d.semana_inicio)}{d.es_nd15 ? " (ND15)" : ""}</td>
                       <td style={{ ...td, textAlign: "right" }}>{num(d.cantidad)}</td>
                       <td style={{ ...td, textAlign: "right", fontWeight: 600 }}>{money(d.costo)}</td>
-                      <td style={td}>{d.factura_id ? <span style={{ color: "#2563eb" }}>Facturado · {d.facturas?.folio_ingreso || "✓"}</span> : <span style={{ color: "#6d28d9" }}>Pendiente</span>}</td>
+                      <td style={td}>{d.factura_id ? <span style={{ color: "#2563eb" }}>Facturado · {d.facturas?.folio_ingreso || "listo"}</span> : <span style={{ color: "#6d28d9" }}>Pendiente</span>}</td>
                     </tr>
                   ))}
                   {detalle.length === 0 && <tr><td style={td} colSpan={6}>Aún no hay devengo capturado para este contrato.</td></tr>}

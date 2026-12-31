@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../../lib/supabaseClient";
+import Icon from "../../components/Icon";
 
 const money = (n) => (Number(n) || 0).toLocaleString("es-MX", { style: "currency", currency: "MXN" });
 const pct = (a, b) => (b > 0 ? Math.round((a / b) * 100) : 0);
@@ -128,7 +129,7 @@ export default function AdminPanel() {
 
       {/(subdirector)/i.test(adminSesion?.cargo || "") && (
         <Link href="/admin/validacion" className="boton" style={{ display: "inline-flex", alignItems: "center", gap: 8, marginTop: 12, textDecoration: "none" }}>
-          ✔ Validación de facturas · Compra Emergente →
+          <Icon name="check" size={14} /> Validación de facturas · Compra Emergente →
         </Link>
       )}
 
@@ -197,7 +198,7 @@ export default function AdminPanel() {
               <div style={{ fontSize: 14, fontWeight: 700 }}>{filtro.label}</div>
               <div style={{ fontSize: 12, color: "var(--texto-suave)" }}>{detalle.length} factura(s) · {money(detalle.reduce((s, f) => s + (Number(f.importe_factura) || 0), 0))}</div>
             </div>
-            <button type="button" className="boton secundario" style={{ fontSize: 12 }} onClick={() => setFiltro(null)}>✕ Cerrar</button>
+            <button type="button" className="boton secundario" style={{ fontSize: 12 }} onClick={() => setFiltro(null)}><Icon name="equis" size={14} /> Cerrar</button>
           </div>
           <div style={{ overflowX: "auto", maxHeight: 460, overflowY: "auto" }}>
             <table style={{ width: "100%", borderCollapse: "collapse" }}>

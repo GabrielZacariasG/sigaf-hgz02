@@ -14,6 +14,7 @@ import { cargarDatosDictamenes, cargarDatosVivos, contratosDelDictamen, enlaceDe
 import { saldoVivo, cuadreDispo, generarSugerencias, pendientesDe, disponibleLibre } from "../../../lib/dictamenVivo";
 import RevisionDictamenes from "../../../lib/RevisionDictamenes";
 import { ANIO, UI_HGZ2, saldoDelMes, corteViejo, descuentoApoyos } from "../../../lib/contratos";
+import Icon from "../../components/Icon";
 
 const money = (n) => (Number(n) || 0).toLocaleString("es-MX", { style: "currency", currency: "MXN" });
 const fechaTxt = (f) => (f ? new Date(String(f).slice(0, 10) + "T00:00:00").toLocaleDateString("es-MX", { day: "2-digit", month: "2-digit", year: "numeric" }) : "—");
@@ -189,7 +190,7 @@ export default function DictamenesPage() {
                         <td style={tdN}>{money(x.hg.asignado)}</td><td style={tdN}>{money(x.hg.pagado)}</td>
                         <td style={{ ...tdN, fontWeight: 700, color: x.viejo ? "#b7791f" : x.saldoMes < 0.5 ? "var(--rojo)" : "var(--verde)" }} title={x.viejo ? "El IMKK036 cargado es de un mes anterior" : x.alDia ? "Saldo al día: IMKK036 menos CR validados después del corte" : "Saldo del IMKK036"}>{x.viejo ? "Falta IMKK036 del mes" : money(x.saldoMes)}</td>
                         <td style={{ ...tdN, fontWeight: 700, color: !v ? undefined : v.saldoHoy < 0.5 ? "var(--rojo)" : "var(--verde)" }} title={v?.gastoPosterior ? `Ya descuenta ${money(v.gastoPosterior)} de CR validados después del corte` : ""}>{v ? money(v.saldoHoy) : ""}</td>
-                        <td style={{ ...tdN, color: su?.faltante > 0.5 ? "var(--rojo)" : undefined, fontWeight: su?.faltante > 0.5 ? 700 : 400 }} title={su?.faltante > 0.5 ? `Faltan ${money(su.faltante)} para las facturas pendientes` : ""}>{su?.pendiente ? money(su.pendiente) : su?.avisos.length ? "⚠" : ""}</td>
+                        <td style={{ ...tdN, color: su?.faltante > 0.5 ? "var(--rojo)" : undefined, fontWeight: su?.faltante > 0.5 ? 700 : 400 }} title={su?.faltante > 0.5 ? `Faltan ${money(su.faltante)} para las facturas pendientes` : ""}>{su?.pendiente ? money(su.pendiente) : su?.avisos.length ? <Icon name="alerta" size={13} /> : ""}</td>
                         <td style={tdN}>{!x.viejo && x.otrasDisp ? money(x.otrasDisp) : ""}</td>
                         <td style={{ ...tdN, color: x.enlace != null && Math.abs(x.enlace - x.hg.asignado) > 0.5 && Number(k.slice(-4)) === ANIO ? "#b7791f" : undefined }}
                           title={x.enlace != null && Math.abs(x.enlace - x.hg.asignado) > 0.5 && Number(k.slice(-4)) === ANIO ? "Distinto a lo asignado por FINAT" : ""}>{x.enlace != null ? money(x.enlace) : ""}</td>

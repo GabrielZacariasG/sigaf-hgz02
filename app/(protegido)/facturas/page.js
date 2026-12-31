@@ -5,6 +5,7 @@ import { flushSync } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../../lib/supabaseClient";
+import Icon from "../../components/Icon";
 import {
   FLUJO_GENERAL, LABEL_GENERAL,
   FLUJO_FIRMAS, LABEL_FIRMAS,
@@ -446,7 +447,7 @@ export default function FacturasListaPage() {
       const txt = forzables.slice(0, 10).map((f) => `• ${f.folio_proveedor || f.folio_ingreso} — ${f.prov || ""} — ${money(f.importe_factura)}`).join("\n")
         + (forzables.length > 10 ? `\n… y ${forzables.length - 10} más` : "");
       const ok = window.confirm(
-        `⚠️ ${forzables.length} factura(s) NO tienen las firmas registradas en SIGAF:\n\n${txt}\n\n`
+        `Atención: ${forzables.length} factura(s) NO tienen las firmas registradas en SIGAF:\n\n${txt}\n\n`
         + `¿Estás seguro de enviarlas a pago? ¿YA tienen las firmas físicas?\n\n`
         + `Si aceptas, se marcarán como firmadas en SIGAF y se incluirán en el oficio de pago.`
       );
@@ -615,7 +616,7 @@ export default function FacturasListaPage() {
           ) : (
             <>
               <button className="boton" onClick={() => confirmarOficio(true)} disabled={enviando}>
-                {enviando ? "Aplicando…" : esPago ? "🖨 Imprimir y confirmar envío a OOAD" : "🖨 Imprimir y confirmar devolución"}
+                {enviando ? "Aplicando…" : <><Icon name="imprimir" size={14} /> {esPago ? "Imprimir y confirmar envío a OOAD" : "Imprimir y confirmar devolución"}</>}
               </button>
               <button className="boton secundario" onClick={() => { setAvisoNoConfirmado(true); window.print(); }} disabled={enviando} title="Solo imprime para revisar; NO registra el oficio ni cambia el estatus">Solo imprimir (borrador)</button>
             </>
@@ -624,7 +625,7 @@ export default function FacturasListaPage() {
         </div>
         {avisoNoConfirmado && !oficio.reimpresion && (
           <div className="no-print" style={{ background: "var(--rojo-claro)", color: "var(--rojo)", border: "1px solid var(--rojo)", borderRadius: 8, padding: "8px 12px", fontSize: 13, marginBottom: 12, fontWeight: 600 }}>
-            ⚠️ Imprimiste un <strong>borrador</strong>: el oficio <strong>todavía NO está confirmado</strong> ni cambió el estatus. Usa <strong>«{esPago ? "Imprimir y confirmar envío a OOAD" : "Imprimir y confirmar devolución"}»</strong> para dejarlo registrado.
+<Icon name="alerta" size={14} style={{ verticalAlign: "-2px" }} /> Imprimiste un <strong>borrador</strong>: el oficio <strong>todavía NO está confirmado</strong> ni cambió el estatus. Usa <strong>«{esPago ? "Imprimir y confirmar envío a OOAD" : "Imprimir y confirmar devolución"}»</strong> para dejarlo registrado.
           </div>
         )}
         {/* Controles editables (no se imprimen) */}
@@ -636,7 +637,7 @@ export default function FacturasListaPage() {
               <div style={{ fontSize: 12 }}>No. de oficio (automático): <strong>{d.folio}</strong></div>
               {esPago && d.forzadasIds?.size > 0 && (
                 <div style={{ fontSize: 12, color: "var(--rojo)", background: "var(--rojo-claro)", border: "1px solid var(--rojo)", borderRadius: 6, padding: "6px 9px", fontWeight: 600 }}>
-                  ⚠️ {d.forzadasIds.size} factura(s) se envían a pago SIN firmas registradas (forzadas): {d.filas.filter((f) => d.forzadasIds.has(f.id)).map((f) => f.folio_proveedor || f.folio_ingreso).join(", ")}. Al confirmar se marcarán como firmadas en SIGAF.
+<Icon name="alerta" size={13} style={{ verticalAlign: "-2px" }} /> {d.forzadasIds.size} factura(s) se envían a pago SIN firmas registradas (forzadas): {d.filas.filter((f) => d.forzadasIds.has(f.id)).map((f) => f.folio_proveedor || f.folio_ingreso).join(", ")}. Al confirmar se marcarán como firmadas en SIGAF.
                 </div>
               )}
               {!esPago && (
@@ -764,7 +765,7 @@ export default function FacturasListaPage() {
             <button className="boton secundario" onClick={() => window.print()}>Imprimir / Guardar PDF</button>
           ) : (
             <>
-              <button className="boton" onClick={() => confirmarEnvio(true)} disabled={enviando}>{enviando ? "Enviando…" : "🖨 Imprimir y confirmar envío al servicio"}</button>
+              <button className="boton" onClick={() => confirmarEnvio(true)} disabled={enviando}>{enviando ? "Enviando…" : <><Icon name="imprimir" size={14} /> Imprimir y confirmar envío al servicio</>}</button>
               <button className="boton secundario" onClick={() => { setAvisoNoConfirmado(true); window.print(); }} disabled={enviando} title="Solo imprime para revisar; NO registra el memo ni cambia el estatus">Solo imprimir (borrador)</button>
             </>
           )}
@@ -772,7 +773,7 @@ export default function FacturasListaPage() {
         </div>
         {avisoNoConfirmado && !memo.reimpresion && (
           <div className="no-print" style={{ background: "var(--rojo-claro)", color: "var(--rojo)", border: "1px solid var(--rojo)", borderRadius: 8, padding: "8px 12px", fontSize: 13, marginBottom: 12, fontWeight: 600 }}>
-            ⚠️ Imprimiste un <strong>borrador</strong>: el memo <strong>todavía NO está confirmado</strong> ni cambió el estatus. Usa <strong>«Imprimir y confirmar envío al servicio»</strong> para dejarlo registrado.
+<Icon name="alerta" size={14} style={{ verticalAlign: "-2px" }} /> Imprimiste un <strong>borrador</strong>: el memo <strong>todavía NO está confirmado</strong> ni cambió el estatus. Usa <strong>«Imprimir y confirmar envío al servicio»</strong> para dejarlo registrado.
           </div>
         )}
         <div className="hoja">
@@ -864,7 +865,7 @@ export default function FacturasListaPage() {
   const td = { padding: "9px 12px", borderBottom: "1px solid var(--borde)", fontSize: 14, verticalAlign: "top" };
   const inp = { padding: "9px 12px", borderRadius: 8, border: "1px solid var(--borde)", fontSize: 14 };
   const celdaCircuito = (eje, label) => (
-    <div><div>{label}</div><div style={{ fontSize: 11, color: eje.estancada ? "var(--rojo)" : "var(--texto-suave)", fontWeight: eje.estancada ? 700 : 400 }}>{eje.idx}/{eje.total}{eje.estancada && ` · ${eje.dias}d ⚠️`}</div></div>
+    <div><div>{label}</div><div style={{ fontSize: 11, color: eje.estancada ? "var(--rojo)" : "var(--texto-suave)", fontWeight: eje.estancada ? 700 : 400 }}>{eje.idx}/{eje.total}{eje.estancada && <> · {eje.dias}d <Icon name="alerta" size={11} style={{ verticalAlign: "-1px" }} /></>}</div></div>
   );
   const chipBtn = (activo, color) => ({
     cursor: "pointer", border: `1px solid ${activo ? (color || "var(--verde)") : "var(--borde)"}`,
@@ -899,12 +900,12 @@ export default function FacturasListaPage() {
                 <td style={{ ...td, fontSize: 12, color: "var(--texto-suave)", maxWidth: 150, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.contrato}<div>{f.capNom}</div></td>
                 <td style={td}>
                   <span style={{ fontSize: 12, padding: "3px 8px", borderRadius: 999, background: "color-mix(in srgb, " + (ESTATUS_COLOR[f.estatus_general] || "#888") + " 16%, transparent)", color: ESTATUS_COLOR[f.estatus_general] || "#555", whiteSpace: "nowrap" }}>{LABEL_GENERAL[f.estatus_general] || f.estatus_general}</span>
-                  <div style={{ fontSize: 11, color: f.gen.estancada ? "var(--rojo)" : "var(--texto-suave)", fontWeight: f.gen.estancada ? 700 : 400, marginTop: 3 }}>{f.gen.dias == null ? "—" : `${f.gen.dias}d`}{f.gen.lim != null ? ` / ${f.gen.lim}` : ""}{f.gen.estancada && " ⚠️"}</div>
+                  <div style={{ fontSize: 11, color: f.gen.estancada ? "var(--rojo)" : "var(--texto-suave)", fontWeight: f.gen.estancada ? 700 : 400, marginTop: 3 }}>{f.gen.dias == null ? "—" : `${f.gen.dias}d`}{f.gen.lim != null ? ` / ${f.gen.lim}` : ""}{f.gen.estancada && <> <Icon name="alerta" size={11} style={{ verticalAlign: "-1px" }} /></>}</div>
                 </td>
                 <td style={td}>{celdaCircuito(f.fir, LABEL_FIRMAS[f.estatus_firmas])}</td>
                 <td style={td}>{f.generaPR ? celdaCircuito(f.ped, LABEL_PEDIDO[f.estatus_pedido_recepcion]) : <span style={{ color: "var(--texto-suave)", fontSize: 12 }}>no aplica</span>}</td>
                 <td style={{ ...td, textAlign: "right" }}>{money(f.importe_factura)}</td>
-                <td style={td}>{f.validacion_ok === true ? <span style={{ color: "var(--verde-oscuro)" }}>✓</span> : f.validacion_ok === false ? <span style={{ color: "var(--rojo)" }}>✗</span> : <span style={{ color: "var(--texto-suave)" }}>—</span>}</td>
+                <td style={td}>{f.validacion_ok === true ? <span style={{ color: "var(--verde-oscuro)", display: "inline-flex" }}><Icon name="check" size={16} /></span> : f.validacion_ok === false ? <span style={{ color: "var(--rojo)", display: "inline-flex" }}><Icon name="equis" size={16} /></span> : <span style={{ color: "var(--texto-suave)" }}>—</span>}</td>
               </tr>
             ))}
           </tbody>
@@ -927,8 +928,8 @@ export default function FacturasListaPage() {
       </div>
       {mensaje && (
         mensaje.startsWith("✅")
-          ? <div style={{ background: "var(--verde-claro)", color: "var(--verde-oscuro)", border: "1px solid var(--verde)", padding: "10px 14px", borderRadius: 8, fontSize: 14, fontWeight: 600, margin: "8px 0" }}>{mensaje}</div>
-          : <p style={{ color: "var(--rojo)", fontSize: 13 }}>{mensaje}</p>
+          ? <div style={{ background: "var(--verde-claro)", color: "var(--verde-oscuro)", border: "1px solid var(--verde)", padding: "10px 14px", borderRadius: 8, fontSize: 14, fontWeight: 600, margin: "8px 0", display: "flex", alignItems: "center", gap: 7 }}><Icon name="check" size={16} />{mensaje.replace(/^\u2705\s*/, "")}</div>
+          : <p style={{ color: "var(--rojo)", fontSize: 13, display: "flex", alignItems: "center", gap: 6 }}><Icon name="alerta" size={14} />{mensaje.replace(/^(\u26A0\uFE0F?|\u274C)\s*/, "")}</p>
       )}
 
       {/* PIPELINE DEL PROCESO (vista ejecutiva) */}
@@ -954,9 +955,9 @@ export default function FacturasListaPage() {
       {/* Chips de excepción */}
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
         <button style={filtroChip(fEtapa === "devuelta")} onClick={() => { setFEtapa(fEtapa === "devuelta" ? null : "devuelta"); setFCapitulo(null); }}>↩ Devueltas ({resumen.devueltas})</button>
-        <button style={filtroChip(soloEstancadas)} onClick={() => setSoloEstancadas((v) => !v)}>⚠️ Estancadas ({resumen.estancadas})</button>
+        <button style={{ ...filtroChip(soloEstancadas), display: "inline-flex", alignItems: "center", gap: 5 }} onClick={() => setSoloEstancadas((v) => !v)}><Icon name="alerta" size={13} /> Estancadas ({resumen.estancadas})</button>
         <button style={filtroChip(soloCR)} onClick={() => setSoloCR((v) => !v)}>Con contrarecibo ({resumen.conCR})</button>
-        <button style={filtroChip(soloDiscrep)} onClick={() => setSoloDiscrep((v) => !v)}>Con discrepancia ✗</button>
+        <button style={{ ...filtroChip(soloDiscrep), display: "inline-flex", alignItems: "center", gap: 5 }} onClick={() => setSoloDiscrep((v) => !v)}>Con discrepancia <Icon name="equis" size={13} /></button>
         {resumen.devSolic > 0 && (
           <button style={{ ...filtroChip(soloDevSolic), borderColor: "var(--ambar)", color: soloDevSolic ? "#fff" : "var(--ambar)", background: soloDevSolic ? "var(--ambar)" : "transparent", fontWeight: 700 }}
             onClick={() => setSoloDevSolic((v) => !v)}>↩ Devoluciones solicitadas por el servicio ({resumen.devSolic})</button>
@@ -1040,7 +1041,7 @@ export default function FacturasListaPage() {
                 <button className="boton secundario" onClick={() => setSel({})}>Quitar</button>
                 <button className="boton secundario" onClick={enviarServicio}>Enviar al servicio →</button>
                 <button className="boton secundario" onClick={enviarAdmContrato} disabled={enviando}>Enviar al Adm. de Contrato →</button>
-                <button className="boton secundario" onClick={autorizarAdmContrato} disabled={enviando}>✔ Autorizar (Adm. de Contrato)</button>
+                <button className="boton secundario" onClick={autorizarAdmContrato} disabled={enviando}><Icon name="check" size={14} /> Autorizar (Adm. de Contrato)</button>
                 <button className="boton secundario" onClick={devolverProveedor}>Devolver al proveedor →</button>
                 <button className="boton" onClick={enviarOOAD}>Enviar a OOAD (pago) →</button>
               </div>
@@ -1059,12 +1060,12 @@ export default function FacturasListaPage() {
                 <div style={{ display: "grid", gap: 10, marginTop: 16 }}>
                   <button className="boton" disabled={enviando} onClick={() => enviarServicioCE("abastecimiento")}
                     style={{ textAlign: "left", padding: "12px 14px" }}>
-                    🏬 Jefatura de Abastecimiento
+<Icon name="institucion" size={15} style={{ verticalAlign: "-2px", marginRight: 5 }} />Jefatura de Abastecimiento
                     <div style={{ fontSize: 12, fontWeight: 400, opacity: 0.85 }}>Lic. Juan Ramón · valida en su portal</div>
                   </button>
                   <button className="boton" disabled={enviando} onClick={() => enviarServicioCE("administrador")}
                     style={{ textAlign: "left", padding: "12px 14px" }}>
-                    🏛 El Administrador
+<Icon name="institucion" size={15} style={{ verticalAlign: "-2px", marginRight: 5 }} />El Administrador
                     <div style={{ fontSize: 12, fontWeight: 400, opacity: 0.85 }}>Subdirector Administrativo · panel /admin</div>
                   </button>
                 </div>

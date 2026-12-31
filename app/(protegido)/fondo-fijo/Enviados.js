@@ -10,6 +10,7 @@ import { formatCR } from "../../../lib/formatoCR";
 import DetalleGasto from "./DetalleGasto";
 import { folioOficio } from "./Reembolsos";
 import { subirArchivo, abrirArchivo } from "../../../lib/archivoR2";
+import Icon from "../../components/Icon";
 
 export default function Enviados({ gastos, reembolsos, recargar }) {
   const [comps, setComps] = useState([]);
@@ -130,7 +131,7 @@ export default function Enviados({ gastos, reembolsos, recargar }) {
       </div>
       <Mensaje msg={msg} />
       <div style={{ fontSize: 12.5, color: "var(--verde-oscuro)", marginBottom: 10, background: "var(--verde-claro)", border: "1px solid var(--verde-oscuro)", borderRadius: 8, padding: "8px 12px", display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-        <span>📎 Sube el <strong>recibo escaneado</strong> de cada reembolso con el botón <strong>Recibo</strong> de su fila (PDF o imagen); queda guardado en SIGAF y ligado a la solicitud.</span>
+        <span><Icon name="adjunto" size={14} /> Sube el <strong>recibo escaneado</strong> de cada reembolso con el botón <strong>Recibo</strong> de su fila (PDF o imagen); queda guardado en SIGAF y ligado a la solicitud.</span>
       </div>
       <table className="ff-enviados" style={{ width: "100%", borderCollapse: "collapse" }}>
         <thead>
@@ -190,18 +191,18 @@ export default function Enviados({ gastos, reembolsos, recargar }) {
                 </td>
                 <td style={tdm}>
                   {notas.length
-                    ? <span style={{ fontSize: 12, color: "#92400e", background: "#fff7ed", border: "1px solid #fed7aa", borderRadius: 8, padding: "3px 8px", display: "inline-block" }}>⚠ {notas.join(" ")}</span>
+                    ? <span style={{ fontSize: 12, color: "#92400e", background: "#fff7ed", border: "1px solid #fed7aa", borderRadius: 8, padding: "3px 8px", display: "inline-block" }}><Icon name="alerta" size={13} /> {notas.join(" ")}</span>
                     : <span style={{ color: "var(--texto-suave)" }}>—</span>}
                 </td>
                 <td style={{ ...tdm, whiteSpace: "nowrap" }}>
                   <div style={{ display: "flex", gap: 4, justifyContent: "flex-end", flexWrap: "wrap" }}>
                     {r.escaneo_path ? (
                       <>
-                        <button className="boton secundario" style={{ ...miniBtn, borderColor: "var(--verde)", color: "var(--verde-oscuro)" }} onClick={() => verReciboReem(r)} title="Ver el recibo escaneado (guardado en SIGAF)">📄 Recibo</button>
-                        <label className="boton secundario" style={{ ...miniBtn, cursor: subiendoReem === r.id ? "default" : "pointer" }} title="Reemplazar el recibo">{subiendoReem === r.id ? "…" : "↻"}<input type="file" accept="application/pdf,image/*" style={{ display: "none" }} disabled={subiendoReem === r.id} onChange={(e) => { subirReciboReem(r, e.target.files?.[0]); e.target.value = ""; }} /></label>
+                        <button className="boton secundario" style={{ ...miniBtn, borderColor: "var(--verde)", color: "var(--verde-oscuro)" }} onClick={() => verReciboReem(r)} title="Ver el recibo escaneado (guardado en SIGAF)"><Icon name="documento" size={14} /> Recibo</button>
+                        <label className="boton secundario" style={{ ...miniBtn, cursor: subiendoReem === r.id ? "default" : "pointer" }} title="Reemplazar el recibo">{subiendoReem === r.id ? "…" : <Icon name="repetir" size={14} />}<input type="file" accept="application/pdf,image/*" style={{ display: "none" }} disabled={subiendoReem === r.id} onChange={(e) => { subirReciboReem(r, e.target.files?.[0]); e.target.value = ""; }} /></label>
                       </>
                     ) : (
-                      <label className="boton secundario" style={{ ...miniBtn, borderColor: "var(--verde)", color: "var(--verde-oscuro)", cursor: subiendoReem === r.id ? "default" : "pointer" }} title="Subir el recibo escaneado (PDF o imagen), queda ligado a la solicitud">{subiendoReem === r.id ? "Subiendo…" : "📤 Recibo"}<input type="file" accept="application/pdf,image/*" style={{ display: "none" }} disabled={subiendoReem === r.id} onChange={(e) => { subirReciboReem(r, e.target.files?.[0]); e.target.value = ""; }} /></label>
+                      <label className="boton secundario" style={{ ...miniBtn, borderColor: "var(--verde)", color: "var(--verde-oscuro)", cursor: subiendoReem === r.id ? "default" : "pointer" }} title="Subir el recibo escaneado (PDF o imagen), queda ligado a la solicitud">{subiendoReem === r.id ? "Subiendo…" : <><Icon name="subir" size={14} /> Recibo</>}<input type="file" accept="application/pdf,image/*" style={{ display: "none" }} disabled={subiendoReem === r.id} onChange={(e) => { subirReciboReem(r, e.target.files?.[0]); e.target.value = ""; }} /></label>
                     )}
                     {r.numero != null && r.estatus !== "cancelado" && r.origen === "sigaf" && <button className="boton secundario" style={miniBtn} onClick={() => verFormatos(r)}>Formatos</button>}
                     {c?.nuevo && !r.cr && <button className="boton secundario" style={miniBtn} onClick={() => guardarCR(r, c.cbte)}>Guardar CR</button>}

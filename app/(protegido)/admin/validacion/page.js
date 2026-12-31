@@ -5,6 +5,7 @@ import { flushSync } from "react-dom";
 import Link from "next/link";
 import { supabase } from "../../../../lib/supabaseClient";
 import { siguienteFolioSerie, FOLIO_PENDIENTE } from "../../../../lib/folios";
+import Icon from "../../../components/Icon";
 
 const money = (n) => (Number(n) || 0).toLocaleString("es-MX", { style: "currency", currency: "MXN" });
 const hoy = () => new Date().toLocaleDateString("es-MX", { day: "2-digit", month: "long", year: "numeric" });
@@ -123,10 +124,10 @@ export default function AdminValidacionCE() {
       <div>
         <div className="no-print" style={{ display: "flex", gap: 10, marginBottom: 14, flexWrap: "wrap", alignItems: "center" }}>
           <button className="boton secundario" onClick={() => { setOficio(null); setAviso(false); }}>← Volver</button>
-          <button className="boton" onClick={() => confirmar(true)} disabled={guardando}>{guardando ? "Guardando…" : "🖨 Imprimir y enviar a Finanzas"}</button>
+          <button className="boton" onClick={() => confirmar(true)} disabled={guardando}>{guardando ? "Guardando…" : <><Icon name="imprimir" size={14} /> Imprimir y enviar a Finanzas</>}</button>
           <button className="boton secundario" onClick={() => { setAviso(true); window.print(); }} disabled={guardando} title="Solo imprime; NO registra el envío">Solo imprimir (borrador)</button>
         </div>
-        {aviso && <div className="no-print" style={{ background: "var(--rojo-claro)", color: "var(--rojo)", border: "1px solid var(--rojo)", borderRadius: 8, padding: "8px 12px", fontSize: 13, marginBottom: 12, fontWeight: 600 }}>⚠️ Imprimiste un borrador: <strong>aún NO se envió a Finanzas</strong>. Usa «Imprimir y enviar a Finanzas».</div>}
+        {aviso && <div className="no-print" style={{ background: "var(--rojo-claro)", color: "var(--rojo)", border: "1px solid var(--rojo)", borderRadius: 8, padding: "8px 12px", fontSize: 13, marginBottom: 12, fontWeight: 600 }}><Icon name="alerta" size={14} style={{ verticalAlign: "-2px" }} /> Imprimiste un borrador: <strong>aún NO se envió a Finanzas</strong>. Usa «Imprimir y enviar a Finanzas».</div>}
         <div className="hoja">
           <div className="doc-hoja">
             <table className="wrap">
@@ -189,7 +190,7 @@ export default function AdminValidacionCE() {
       <h1 style={{ fontSize: 22, margin: 0 }}>Validación de facturas · Compra Emergente</h1>
       <p style={{ fontSize: 13, color: "var(--texto-suave)", marginTop: 4 }}>Selecciona las facturas validadas y genera el oficio de envío a Finanzas. Al enviarlas salen de esta bandeja.</p>
 
-      {mensaje && <p style={{ fontSize: 13, color: mensaje.startsWith("✅") ? "var(--verde-oscuro)" : "var(--rojo)", marginTop: 10, fontWeight: 600 }}>{mensaje}</p>}
+      {mensaje && <p style={{ fontSize: 13, color: mensaje.startsWith("✅") ? "var(--verde-oscuro)" : "var(--rojo)", marginTop: 10, fontWeight: 600, display: "flex", alignItems: "center", gap: 6 }}><Icon name={mensaje.startsWith("✅") ? "check" : "alerta"} size={14} />{mensaje.replace(/^(\u2705|\u26A0\uFE0F?|\u274C)\s*/, "")}</p>}
 
       <div style={{ ...card, marginTop: 12, display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
         <input value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder="Buscar folio, proveedor, OC…" style={{ flex: 1, minWidth: 240, padding: "9px 12px", borderRadius: 8, border: "1px solid var(--borde)", fontSize: 14 }} />

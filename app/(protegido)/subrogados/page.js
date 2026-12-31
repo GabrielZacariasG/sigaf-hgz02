@@ -13,6 +13,7 @@ import { supabase } from "../../../lib/supabaseClient";
 import { leerTodo } from "../../../lib/paginar";
 import { marcarCancelado } from "../../../lib/subrogadosCarga";
 import { sinDuplicadosCDSMS } from "../../../lib/subrogadosComun";
+import Icon from "../../components/Icon";
 
 const money = (n) => (Number(n) || 0).toLocaleString("es-MX", { style: "currency", currency: "MXN" });
 const money0 = (n) => (Number(n) || 0).toLocaleString("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 });
@@ -201,7 +202,7 @@ export default function SubrogadosPage() {
           ].map(([v, label, col, bg]) => (
             <button key={v} onClick={() => setVista(v)} style={{ cursor: "pointer", fontSize: 13, fontWeight: vista === v ? 700 : 500, padding: "7px 14px", borderRadius: 999, border: `1px solid ${vista === v ? col : "var(--borde)"}`, background: vista === v ? bg : "var(--blanco)", color: vista === v ? col : "var(--texto)" }}>{label}</button>
           ))}
-          <button className="boton secundario" onClick={exportarExcel} style={{ marginLeft: "auto", fontSize: 12.5 }}>⬇ Excel del contrato</button>
+          <button className="boton secundario" onClick={exportarExcel} style={{ marginLeft: "auto", fontSize: 12.5 }}><Icon name="exportar" size={14} /> Excel del contrato</button>
         </div>
 
         {/* FACTURADOS (facturas colapsables: una línea cada una, se abre al clic) */}
@@ -226,7 +227,7 @@ export default function SubrogadosPage() {
                         {b.factura ? <>Factura {b.factura.folio_proveedor || "—"} · <Link href={`/facturas/${b.factura.id}`} onClick={(e) => e.stopPropagation()} style={{ color: "var(--verde)" }}>{b.factura.folio_ingreso}</Link></>
                           : <>Factura {b.txt} <span style={{ fontWeight: 400, color: "var(--texto-suave)" }}>(del Avance SMS)</span></>}
                       </strong>
-                      {b.pagada && <span style={{ marginLeft: 8, fontSize: 12, fontWeight: 700, color: "#15803d" }}>🔒 Pagada</span>}
+                      {b.pagada && <span style={{ marginLeft: 8, fontSize: 12, fontWeight: 700, color: "#15803d" }}><Icon name="candado" size={13} /> Pagada</span>}
                     </div>
                     <span style={{ fontSize: 13 }}>{b.folios.length} folio(s) · <strong>{money(b.subtotal)}</strong></span>
                   </div>

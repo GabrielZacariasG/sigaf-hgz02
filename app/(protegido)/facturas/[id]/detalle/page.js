@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { supabase } from "../../../../../lib/supabaseClient";
+import Icon from "../../../../components/Icon";
 
 const TOLERANCIA = 1.0; // $1.00 MXN
 // Traslado de pacientes por contrato (autobuses): se capturan pacientes/acompañantes por renglón.
@@ -204,7 +205,7 @@ export default function DetalleFacturaPage() {
 
       {factura.vigencia_alerta === "sin_vigencia" && (
         <div style={{ background: "var(--rojo-claro)", color: "var(--rojo)", padding: "10px 14px", borderRadius: 8, fontSize: 13, marginBottom: 12 }}>
-          ⚠️ El periodo de la factura cae <strong>fuera de la vigencia</strong> del contrato.
+<Icon name="alerta" size={14} style={{ verticalAlign: "-2px" }} /> El periodo de la factura cae <strong>fuera de la vigencia</strong> del contrato.
         </div>
       )}
 
@@ -254,8 +255,8 @@ export default function DetalleFacturaPage() {
           {calc.sub <= 0
             ? "Captura el subtotal (y el IVA) para validar."
             : calc.ok
-              ? `✓ Cuadra: subtotal + IVA = ${money(calc.total)} (diferencia ${money(calc.diferencia)}).`
-              : `✗ No cuadra por ${money(calc.diferencia)}. Si es redondeo del CFDI, usa "Ajustar al total".`}
+              ? `Cuadra: subtotal + IVA = ${money(calc.total)} (diferencia ${money(calc.diferencia)}).`
+              : `No cuadra por ${money(calc.diferencia)}. Si es redondeo del CFDI, usa "Ajustar al total".`}
         </div>
       </div>
 
@@ -271,7 +272,7 @@ export default function DetalleFacturaPage() {
         <div style={{ marginTop: 16, padding: "12px 16px", borderRadius: 8, fontSize: 14,
           background: resultado.validacion_ok ? "var(--verde-claro)" : "var(--rojo-claro)",
           color: resultado.validacion_ok ? "var(--verde-oscuro)" : "var(--rojo)" }}>
-          <strong>{resultado.validacion_ok ? "Guardado y validado ✓" : "Guardado — con discrepancia ✗"}</strong>
+          <strong>{resultado.validacion_ok ? <>Guardado y validado <Icon name="check" size={14} style={{ verticalAlign: "-2px" }} /></> : <>Guardado — con discrepancia <Icon name="equis" size={14} style={{ verticalAlign: "-2px" }} /></>}</strong>
           <div style={{ marginTop: 6, fontSize: 13 }}>
             Subtotal {money(resultado.subtotal_calculado)} · IVA {money(resultado.iva_calculado)} ·
             Total {money(resultado.total_calculado)} · Diferencia {money(resultado.diferencia)}
@@ -316,10 +317,10 @@ export default function DetalleFacturaPage() {
               background: desglose.ok ? "var(--verde-claro)" : "var(--rojo-claro)",
               color: desglose.ok ? "var(--verde-oscuro)" : "var(--rojo)" }}>
               {desglose.conIva
-                ? `✓ La suma del desglose (${money(sumaServicios)}) coincide con el TOTAL de la factura (precios con IVA).`
+                ? `La suma del desglose (${money(sumaServicios)}) coincide con el TOTAL de la factura (precios con IVA).`
                 : desglose.sinIva
-                  ? `✓ La suma del desglose (${money(sumaServicios)}) coincide con el SUBTOTAL — los precios de este contrato son sin IVA; con IVA (×1.16) = ${money(sumaServicios * 1.16)} = el TOTAL de la factura.`
-                  : `✗ La suma del desglose (${money(sumaServicios)}) no cuadra: ni con el TOTAL (dif. ${money(sumaServicios - desglose.total)}) ni como SUBTOTAL + IVA (dif. ${money(sumaServicios * 1.16 - desglose.total)}).`}
+                  ? `La suma del desglose (${money(sumaServicios)}) coincide con el SUBTOTAL — los precios de este contrato son sin IVA; con IVA (×1.16) = ${money(sumaServicios * 1.16)} = el TOTAL de la factura.`
+                  : `La suma del desglose (${money(sumaServicios)}) no cuadra: ni con el TOTAL (dif. ${money(sumaServicios - desglose.total)}) ni como SUBTOTAL + IVA (dif. ${money(sumaServicios * 1.16 - desglose.total)}).`}
             </div>
           )}
           <input type="text" placeholder="Buscar servicio…" value={filtro} onChange={(e) => setFiltro(e.target.value)}

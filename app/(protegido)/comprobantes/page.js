@@ -23,6 +23,7 @@ import RevisionDictamenes from "../../../lib/RevisionDictamenes";
 import { esCDSMS, leerCDSMS, esAvanceSMS, leerAvanceSMS } from "../../../lib/subrogados";
 import { cargarDatosFolios, prepararFolios, guardarFolios, retirarFolios } from "../../../lib/subrogadosCarga";
 import { esSCACE, gridSCACE, leerSCACE, cargarTraslados, resumenCarga, guardarTraslados, ETIQUETA_ESTADO } from "../../../lib/traslados";
+import Icon from "../../components/Icon";
 
 const money = (n) => (Number(n) || 0).toLocaleString("es-MX", { style: "currency", currency: "MXN" });
 const fechaTxt = (f) => (f ? new Date(String(f).slice(0, 10) + "T00:00:00").toLocaleDateString("es-MX", { day: "2-digit", month: "2-digit", year: "numeric" }) : "—");
@@ -490,7 +491,7 @@ export default function ComprobantesPage() {
                 <p style={{ fontSize: 12, color: "var(--texto-suave)", margin: "0 0 6px" }}>El sistema ya los tiene y SIGAF no tiene la factura (o el folio está capturado distinto). Solo cuentas que se llevan factura por factura en la cédula.</p>
                 {res.fondoFijo.length > 0 && (
                   <p style={{ fontSize: 12.5, margin: "0 0 10px", padding: "8px 10px", borderRadius: 8, background: "color-mix(in srgb, var(--verde) 10%, transparent)", border: "1px solid var(--borde)" }}>
-                    ✓ <strong>{res.fondoFijo.length}</strong> comprobante(s) son de <strong>fondo fijo</strong> (reembolsos de Servicios Generales): no faltan en SIGAF, se ligan solos a su reembolso en <Link href="/fondo-fijo" style={{ color: "var(--verde)" }}>Fondo fijo → Enviados a OOAD</Link>. Por eso ya no aparecen abajo.
+                    <Icon name="check" size={13} /> <strong>{res.fondoFijo.length}</strong> comprobante(s) son de <strong>fondo fijo</strong> (reembolsos de Servicios Generales): no faltan en SIGAF, se ligan solos a su reembolso en <Link href="/fondo-fijo" style={{ color: "var(--verde)" }}>Fondo fijo → Enviados a OOAD</Link>. Por eso ya no aparecen abajo.
                   </p>
                 )}
                 <table style={{ width: "100%", borderCollapse: "collapse" }}>

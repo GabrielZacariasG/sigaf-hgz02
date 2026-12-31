@@ -14,6 +14,7 @@ import { supabase } from "../../../lib/supabaseClient";
 import { leerTodo } from "../../../lib/paginar";
 import { formatCR } from "../../../lib/formatoCR";
 import { EJERCICIO_ACTUAL, EJERCICIOS } from "../../../lib/ejercicio";
+import Icon from "../../components/Icon";
 
 const money = (n) => (Number(n) || 0).toLocaleString("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 });
 const money2 = (n) => (Number(n) || 0).toLocaleString("es-MX", { style: "currency", currency: "MXN" });
@@ -255,7 +256,7 @@ export default function CedulaPage() {
           <select value={fecha} onChange={(e) => { setFecha(e.target.value); setAbierta(null); }} style={{ padding: "6px 8px", borderRadius: 8, border: "1px solid var(--borde)", fontSize: 13 }}>
             {cortesAnio.map((c) => <option key={c.fecha} value={c.fecha}>Dispo del {fechaTxt(c.fecha)}</option>)}
           </select>
-          <button className="boton secundario" onClick={exportar} disabled={!fecha} style={{ fontSize: 13 }}>⬇ Descargar como cédula</button>
+          <button className="boton secundario" onClick={exportar} disabled={!fecha} style={{ fontSize: 13 }}><Icon name="exportar" size={14} /> Descargar como cédula</button>
           <Link href="/disponibilidad/cargar" className="boton secundario" style={{ fontSize: 13, textDecoration: "none" }}>Cargar dispo</Link>
         </div>
       </div>
