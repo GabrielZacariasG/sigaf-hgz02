@@ -122,55 +122,57 @@ export default function TopNav() {
     return (m.items || []).some((it) => pathname.startsWith(it.href));
   };
 
-  const linkBase = { color: "#eafff4", textDecoration: "none", fontSize: 13.5, padding: "8px 13px", borderRadius: 8, display: "inline-flex", alignItems: "center", gap: 6, cursor: "pointer", border: "none", background: "transparent", fontFamily: "inherit" };
-  const linkAct = { background: "rgba(255,255,255,0.17)", color: "#fff", fontWeight: 700 };
+  const linkBase = { color: "#eafff4", textDecoration: "none", fontSize: 14, padding: "0 16px", height: 46, borderRadius: 0, display: "inline-flex", alignItems: "center", gap: 7, cursor: "pointer", border: "none", borderBottom: "3px solid transparent", background: "transparent", fontFamily: "inherit", whiteSpace: "nowrap" };
+  const linkAct = { color: "#fff", fontWeight: 700, borderBottom: "3px solid var(--oro)", background: "rgba(255,255,255,0.08)" };
 
   const inicioHref = perfil === "admin" ? "/admin" : perfil === "jefe" ? "/validacion" : "/";
   return (
-    <header ref={ref} style={{ position: "sticky", top: 0, zIndex: 20, background: "var(--verde)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 20px", height: 60, borderTop: "3px solid var(--oro)", boxShadow: "0 1px 0 rgba(0,0,0,0.18)" }}>
-      <div style={{ display: "flex", alignItems: "center" }}>
-        <Link href={inicioHref} style={{ color: "#fff", textDecoration: "none", display: "flex", alignItems: "center", gap: 13, marginRight: 6 }}>
-          <span style={{ width: 42, height: 42, borderRadius: 8, background: "#fff", border: "1px solid rgba(255,255,255,.4)", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden", padding: 5 }}>
+    <header ref={ref} style={{ position: "sticky", top: 0, zIndex: 20, borderTop: "3px solid var(--oro)", boxShadow: "0 2px 6px rgba(0,0,0,0.12)" }}>
+      {/* Nivel 1 — Identidad institucional */}
+      <div style={{ background: "var(--verde)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 22px", height: 56 }}>
+        <Link href={inicioHref} style={{ color: "#fff", textDecoration: "none", display: "flex", alignItems: "center", gap: 14 }}>
+          <span style={{ width: 44, height: 44, borderRadius: 8, background: "#fff", border: "1px solid rgba(255,255,255,.4)", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden", padding: 5 }}>
             <img src="/imss-escudo.png" alt="IMSS" style={{ width: "100%", height: "100%", objectFit: "contain" }} />
           </span>
-          <span style={{ paddingRight: 14, borderRight: "1px solid rgba(255,255,255,.22)", marginRight: 2 }}>
-            <strong style={{ fontSize: 18, fontWeight: 800, letterSpacing: 1, display: "block", lineHeight: 1.1 }}>SIGAF</strong>
-            <span style={{ fontSize: 10.5, opacity: 0.8, letterSpacing: 0.2 }}>IMSS · HGZ No. 2 · Aguascalientes</span>
+          <span>
+            <strong style={{ fontSize: 19, fontWeight: 800, letterSpacing: 1, display: "block", lineHeight: 1.1 }}>SIGAF</strong>
+            <span style={{ fontSize: 11, opacity: 0.82, letterSpacing: 0.2 }}>IMSS · HGZ No. 2 · Aguascalientes</span>
           </span>
         </Link>
-        <nav style={{ display: "flex", gap: 2 }}>
-          {menu.map((m, i) => m.items ? (
-            <div key={m.label} style={{ position: "relative" }}>
-              <button onClick={() => setAbierto(abierto === i ? null : i)} style={{ ...linkBase, ...(activo(m) ? linkAct : {}) }}>
-                <Icon name={m.icon} size={16} />{m.label}<Icon name="chevron" size={13} style={{ opacity: 0.75 }} />
-              </button>
-              {abierto === i && (
-                <div style={{ position: "absolute", top: 48, left: 0, background: "#fff", border: "1px solid #e2e7e4", borderRadius: 12, boxShadow: "0 14px 40px rgba(0,0,0,0.18)", padding: 8, width: 272, zIndex: 30 }}>
-                  {m.items.map((it) => (
-                    <Link key={it.href} href={it.href} style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: "9px 11px", borderRadius: 9, textDecoration: "none", color: "#1c2521", background: pathname.startsWith(it.href) ? "#eef7f1" : "transparent" }}>
-                      <span style={{ fontSize: 13.5 }}>
-                        <b style={{ display: "block" }}>{it.label}</b>
-                        {it.desc && <span style={{ fontSize: 11.5, color: "#6b776f" }}>{it.desc}</span>}
-                      </span>
-                    </Link>
-                  ))}
-                </div>
-              )}
-            </div>
-          ) : (
-            <Link key={m.label} href={m.href} style={{ ...linkBase, ...(activo(m) ? linkAct : {}) }}>
-              <Icon name={m.icon} size={16} />{m.label}
-            </Link>
-          ))}
-        </nav>
-      </div>
-      <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-        <div style={{ textAlign: "right", lineHeight: 1.25 }}>
-          <div style={{ fontSize: 13, fontWeight: 600 }}>{nombre || "Usuario"}</div>
-          {cargo && <div style={{ fontSize: 10.5, opacity: 0.82 }}>{cargo}</div>}
+        <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+          <div style={{ textAlign: "right", lineHeight: 1.25 }}>
+            <div style={{ fontSize: 13, fontWeight: 600 }}>{nombre || "Usuario"}</div>
+            {cargo && <div style={{ fontSize: 10.5, opacity: 0.82 }}>{cargo}</div>}
+          </div>
+          <button onClick={salir} style={{ background: "transparent", color: "#fff", border: "1px solid rgba(255,255,255,0.5)", borderRadius: 8, padding: "7px 13px", fontSize: 12.5, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 6, fontFamily: "inherit" }}><Icon name="salir" size={14} />Salir</button>
         </div>
-        <button onClick={salir} style={{ background: "transparent", color: "#fff", border: "1px solid rgba(255,255,255,0.5)", borderRadius: 8, padding: "7px 13px", fontSize: 12.5, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 6, fontFamily: "inherit" }}><Icon name="salir" size={14} />Salir</button>
       </div>
+      {/* Nivel 2 — Navegación */}
+      <nav style={{ background: "var(--verde-oscuro)", display: "flex", alignItems: "stretch", padding: "0 10px", gap: 2, flexWrap: "wrap" }}>
+        {menu.map((m, i) => m.items ? (
+          <div key={m.label} style={{ position: "relative", display: "flex" }}>
+            <button onClick={() => setAbierto(abierto === i ? null : i)} style={{ ...linkBase, ...(activo(m) ? linkAct : {}) }}>
+              <Icon name={m.icon} size={17} />{m.label}<Icon name="chevron" size={13} style={{ opacity: 0.7 }} />
+            </button>
+            {abierto === i && (
+              <div style={{ position: "absolute", top: 46, left: 0, background: "#fff", border: "1px solid #e2e7e4", borderRadius: 12, boxShadow: "0 14px 40px rgba(0,0,0,0.18)", padding: 8, width: 288, zIndex: 30 }}>
+                {m.items.map((it) => (
+                  <Link key={it.href} href={it.href} style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: "10px 12px", borderRadius: 9, textDecoration: "none", color: "#1c2521", background: pathname.startsWith(it.href) ? "#eef7f1" : "transparent" }}>
+                    <span style={{ fontSize: 13.5 }}>
+                      <b style={{ display: "block" }}>{it.label}</b>
+                      {it.desc && <span style={{ fontSize: 11.5, color: "#6b776f" }}>{it.desc}</span>}
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </div>
+        ) : (
+          <Link key={m.label} href={m.href} style={{ ...linkBase, ...(activo(m) ? linkAct : {}) }}>
+            <Icon name={m.icon} size={17} />{m.label}
+          </Link>
+        ))}
+      </nav>
     </header>
   );
 }
