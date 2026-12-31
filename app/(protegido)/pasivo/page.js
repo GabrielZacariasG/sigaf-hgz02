@@ -187,6 +187,7 @@ export default function PasivoPage() {
       </div>
       <p style={{ fontSize: 13, color: "var(--texto-suave)", margin: "6px 0 14px" }}>
         Adeudos de servicios de {EJERCICIO_PASIVO} (sin contra-recibo) que se liquidan con el presupuesto {EJERCICIO_PAGA_PASIVO}. Con contra-recibo ya van a pago (cancha de OOAD) y no son pasivo.
+        <br /><strong>La clasificación es automática</strong>: toda factura de servicio {EJERCICIO_PASIVO} sin CR se marca sola como pasivo.
       </p>
 
       {msg && <p style={{ fontSize: 13, fontWeight: 600, color: msg.startsWith("✓") ? "var(--verde-oscuro)" : "var(--rojo)", margin: "0 0 10px" }}>{msg}</p>}
@@ -194,8 +195,8 @@ export default function PasivoPage() {
       {!d ? <p style={{ fontSize: 13, color: "var(--texto-suave)" }}>Cargando facturas…</p> : (
         <>
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 14 }}>
-            {tab("marcadas", `Pasivo ${EJERCICIO_PASIVO} (ya marcadas)`, d.marcadas.length, d.marcadasM, "#ba7517")}
-            {tab("pormarcar", `Por marcar como pasivo ${EJERCICIO_PASIVO} (sin CR)`, d.cand.length, d.candM, "#2563eb")}
+            {tab("marcadas", `Pasivo ${EJERCICIO_PASIVO}`, d.marcadas.length, d.marcadasM, "#ba7517")}
+            {tab("pormarcar", `Pendientes de clasificar (auto)`, d.cand.length, d.candM, "#2563eb")}
           </div>
 
           {vista === "marcadas" && (
@@ -217,7 +218,7 @@ export default function PasivoPage() {
                 </div>
               </div>
               <p style={{ fontSize: 12.5, color: "var(--texto-suave)", margin: "0 0 10px" }}>
-                Facturas vivas de servicios de {EJERCICIO_PASIVO} o antes, en trámite, <strong>sin contra-recibo</strong> y que aún no son pasivo. Márcalas para que se liquiden con el presupuesto {EJERCICIO_PAGA_PASIVO}. No incluye las que ya tienen CR (van a pago).
+                Facturas de servicios de {EJERCICIO_PASIVO} o antes, sin contra-recibo, que aún no quedaron clasificadas como pasivo. <strong>Normalmente esto está vacío</strong>: el sistema las clasifica solo. El botón es solo un respaldo manual si quedó alguna pendiente.
               </p>
 
               {d.cand.length > 0 && (
